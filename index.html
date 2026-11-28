@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>אי הקריסטלים</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./lib/three.module.js",
+    "three/addons/": "./lib/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div class="pill" id="crystals">💎 <span id="crystalCount">0</span> / <span id="crystalTotal">10</span></div>
+    <div class="pill" id="compass">
+      <span id="heading">N</span>
+      <span id="arrowWrap"><span id="arrow">▲</span></span>
+      <span id="targetDist">—</span>
+    </div>
+    <div class="pill" id="clock">09:30</div>
+  </div>
+  <div id="crosshair"></div>
+  <canvas id="minimap" width="400" height="400"></canvas>
+  <div id="stats"></div>
+  <div id="toast"></div>
+  <div id="modeTag"></div>
+</div>
+
+<!-- Touch controls -->
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="jumpBtn">⤒</button>
+</div>
+
+<!-- Start / pause menu -->
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>אי הקריסטלים</h1>
+    <p class="sub">עולם פתוח לחקירה. יש על האי 10 קריסטלים זוהרים, ותפקידך למצוא את כולם.</p>
+    <div id="loading">יוצר את העולם… <span id="loadPct">0%</span></div>
+    <div id="menuBody" class="hidden">
+      <div class="label">איכות גרפיקה</div>
+      <div id="quality">
+        <button data-q="ultra">4K אולטרה</button>
+        <button data-q="high" class="sel">גבוה</button>
+        <button data-q="medium">בינוני</button>
+        <button data-q="low">נמוך</button>
+      </div>
+      <div id="resInfo"></div>
+      <button id="startBtn">התחל לשחק</button>
+      <div class="keys">
+        <div><kbd>W A S D</kbd> תנועה</div>
+        <div><kbd>עכבר</kbd> הסתכלות</div>
+        <div><kbd>Shift</kbd> ריצה</div>
+        <div><kbd>רווח</kbd> קפיצה</div>
+        <div><kbd>F</kbd> מצב תעופה</div>
+        <div><kbd>M</kbd> מפה גדולה</div>
+        <div><kbd>T</kbd> הרצת הזמן</div>
+        <div><kbd>Esc</kbd> השהיה</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="win" class="overlay hidden">
+  <div class="card">
+    <h1>כל הכבוד! 🏆</h1>
+    <p class="sub">אספת את כל הקריסטלים על האי.</p>
+    <p id="winStats"></p>
+    <button id="againBtn">שחק שוב (עולם חדש)</button>
+    <button id="exploreBtn" class="ghost">המשך לטייל</button>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
