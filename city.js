@@ -180,6 +180,74 @@ function facadeTextures(style, rand) {
   return { map, emissive };
 }
 
+// windows drawn over a photo wall texture: rgb = window colour, alpha = window mask
+function windowOverlay(style, rand) {
+  const S = 1024, C = 128;
+  const win = style === 'brick' ? [32, 24, 64, 78] : [22, 26, 84, 70];
+  const lit = [];
+  for (let i = 0; i < 64; i++) lit.push(rand() < 0.38 ? 0.45 + rand() * 0.55 : 0);
+  const warm = ['#ffd49a', '#ffe3b8', '#fff0d0', '#d8e8ff', '#ffc47a'];
+  const overlay = canvasTex(S, (ctx) => {
+    ctx.clearRect(0, 0, S, S);
+    for (let cy = 0; cy < 8; cy++) for (let cx = 0; cx < 8; cx++) {
+      const x = cx * C + win[0], y = cy * C + win[1], w = win[2], h = win[3];
+      ctx.fillStyle = style === 'brick' ? '#e6e0d4' : '#5d6266';            // frame
+      ctx.fillRect(x - 5, y - 5, w + 10, h + 10);
+      ctx.fillStyle = style === 'brick' ? '#d2cabb' : '#9a9a96';            // sill
+      ctx.fillRect(x - 9, y + h + 4, w + 18, 7);
+      const g = ctx.createLinearGradient(0, y, 0, y + h);
+      const b = 0.85 + rand() * 0.3;
+      g.addColorStop(0, `rgb(${52 * b},${66 * b},${80 * b})`); g.addColorStop(1, `rgb(${16 * b},${21 * b},${27 * b})`);
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);                           // glass
+      ctx.fillStyle = style === 'brick' ? '#e6e0d4' : '#5d6266';
+      ctx.fillRect(x + w / 2 - 2, y, 4, h);                                   // mullion
+      if (style === 'brick') ctx.fillRect(x, y + h * 0.42, w, 4);
+    }
+  });
+  const emissive = canvasTex(S, (ctx) => {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
+    for (let cy = 0; cy < 8; cy++) for (let cx = 0; cx < 8; cx++) {
+      const l = lit[cy * 8 + cx]; if (!l) continue;
+      ctx.globalAlpha = l; ctx.fillStyle = warm[Math.floor(rand() * warm.length)];
+      ctx.fillRect(cx * C + win[0], cy * C + win[1], win[2], win[3]);
+      ctx.globalAlpha = l * 0.55; ctx.fillStyle = '#000';
+      if (rand() < 0.5) ctx.fillRect(cx * C + win[0], cy * C + win[1], win[2] * (0.2 + rand() * 0.5), win[3]);
+    }
+    ctx.globalAlpha = 1;
+  });
+  return { overlay, emissive };
+}
+function photoWallMaterial(style, T, rand, aniso) {
+  const base = style === 'brick' ? T.brick_diff : T.concrete_diff, nor = style === 'brick' ? T.brick_nor : T.concrete_nor;
+  if (!base || !nor) return null;
+  // one facade texture spans 32 m x 28 m; repeat the photo at its real-world size
+  const rep = style === 'brick' ? [26, 22] : [12, 10.5];
+  base.repeat.set(...rep); nor.repeat.set(...rep);
+  const { overlay, emissive } = windowOverlay(style, rand);
+  overlay.anisotropy = aniso; emissive.anisotropy = aniso;
+  const mat = new THREE.MeshStandardMaterial({
+    map: base, normalMap: nor, emissiveMap: emissive, emissive: 0xffffff, emissiveIntensity: 0,
+    roughness: 0.9, metalness: 0,
+  });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.tWin = { value: overlay };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tWin;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec4 winS = texture2D(tWin, vEmissiveMapUv);
+        float glassF = winS.a * step(dot(winS.rgb, vec3(0.333)), 0.3);
+        diffuseColor.rgb = mix(diffuseColor.rgb, winS.rgb, winS.a);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.05, glassF);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.55, glassF);')
+      .replace('#include <normal_fragment_maps>', `
+        vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
+        mapN.xy *= normalScale;
+        mapN = mix(mapN, vec3(0.0, 0.0, 1.0), winS.a);
+        normal = normalize(tbn * mapN);`);
+  };
+  return mat;
+}
+
 // ---------------------------------------------------------------- geometry helpers
 class GeoBuilder {
   constructor() { this.p = []; this.n = []; this.uv = []; this.i = []; }
@@ -215,7 +283,7 @@ function addRoof(gb, b) {
 }
 
 // ---------------------------------------------------------------- build meshes
-export function buildCity(city, scene, renderer, rand) {
+export function buildCity(city, scene, renderer, rand, T = {}) {
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const top = city.h + 0.2;
   const span = city.n * city.block + city.road;
@@ -227,7 +295,12 @@ export function buildCity(city, scene, renderer, rand) {
     for (let i = 0; i < 6; i++) { ctx.strokeStyle = 'rgba(20,20,20,0.35)'; ctx.lineWidth = 1 + rand() * 2; ctx.beginPath(); let x = rand() * s, y = rand() * s; ctx.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (rand() - 0.5) * 60; y += (rand() - 0.5) * 60; ctx.lineTo(x, y); } ctx.stroke(); }
   });
   asphalt.repeat.set(span / 10, span / 10); asphalt.anisotropy = aniso;
-  const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const roadOpts = { map: asphalt, roughness: 0.92 };
+  if (T.asphalt_diff) {
+    for (const t of [T.asphalt_diff, T.asphalt_nor, T.asphalt_arm]) t.repeat.set(span / 5, span / 5);
+    Object.assign(roadOpts, { map: T.asphalt_diff, normalMap: T.asphalt_nor, roughnessMap: T.asphalt_arm, aoMap: T.asphalt_arm, roughness: 1 });
+  }
+  const roadMat = new THREE.MeshStandardMaterial({ ...roadOpts, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const roadGeo = new THREE.PlaneGeometry(span, span); roadGeo.rotateX(-Math.PI / 2);
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
   roadMesh.position.set(city.x, city.h + 0.03, city.z); roadMesh.receiveShadow = true;
@@ -282,10 +355,18 @@ export function buildCity(city, scene, renderer, rand) {
     g.translate((L.x0 + L.x1) / 2, top - 0.3, (L.z0 + L.z1) / 2);
     (L.park ? parkGeos : slabGeos).push(g);
   }
-  const slabs = new THREE.Mesh(mergeGeometries(slabGeos), new THREE.MeshStandardMaterial({ map: pave, roughness: 0.9 }));
+  const paveOpts = { map: pave, roughness: 0.9 };
+  if (T.pavers_diff) {
+    const r = (city.block - city.road) / 2.2;
+    T.pavers_diff.repeat.set(r, r); T.pavers_nor.repeat.set(r, r);
+    Object.assign(paveOpts, { map: T.pavers_diff, normalMap: T.pavers_nor, color: 0xd8d4cc });
+  }
+  const slabs = new THREE.Mesh(mergeGeometries(slabGeos), new THREE.MeshStandardMaterial(paveOpts));
   slabs.receiveShadow = true; scene.add(slabs);
   if (parkGeos.length) {
-    const parks = new THREE.Mesh(mergeGeometries(parkGeos), new THREE.MeshStandardMaterial({ map: lawn, roughness: 1 }));
+    let lawnMap = lawn;
+    if (T.grass_diff) { lawnMap = T.grass_diff.clone(); lawnMap.repeat.set(8, 8); lawnMap.needsUpdate = true; }
+    const parks = new THREE.Mesh(mergeGeometries(parkGeos), new THREE.MeshStandardMaterial({ map: lawnMap, roughness: 1 }));
     parks.receiveShadow = true; scene.add(parks);
   }
 
@@ -299,6 +380,13 @@ export function buildCity(city, scene, renderer, rand) {
   }
   const windowMats = [];
   for (const [style, gb] of Object.entries(styles)) {
+    const photo = style !== 'glass' && photoWallMaterial(style, T, rand, aniso);
+    if (photo) {
+      const mesh = new THREE.Mesh(gb.build(), photo);
+      mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+      windowMats.push(photo);
+      continue;
+    }
     const { map, emissive } = facadeTextures(style, rand);
     map.anisotropy = aniso; emissive.anisotropy = aniso;
     const mat = new THREE.MeshStandardMaterial({
@@ -312,7 +400,9 @@ export function buildCity(city, scene, renderer, rand) {
     windowMats.push(mat);
   }
   const roofTex = canvasTex(256, (ctx, s) => { ctx.fillStyle = '#5b5d5f'; ctx.fillRect(0, 0, s, s); speckle(ctx, s, rand, 8000, ['#4a4c4e', '#6e7072', '#3d3f41']); });
-  const roofs = new THREE.Mesh(roofGB.build(), new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.95 }));
+  let roofMap = roofTex;
+  if (T.concrete_diff) { roofMap = T.concrete_diff.clone(); roofMap.repeat.set(0.4, 0.4); roofMap.needsUpdate = true; }
+  const roofs = new THREE.Mesh(roofGB.build(), new THREE.MeshStandardMaterial({ map: roofMap, color: 0x9a9894, roughness: 0.95 }));
   roofs.castShadow = true; roofs.receiveShadow = true; scene.add(roofs);
 
   // street lamps + light pools

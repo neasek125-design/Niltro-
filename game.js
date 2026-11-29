@@ -9,6 +9,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { planCity, cityBlend, inCity, lotLift, hitBuilding, pushOutOfBuildings, buildCity, drawCityOnMap } from './city.js';
 import { Vehicles } from './vehicles.js';
+import { loadTextures } from './textures.js';
+let TEX = {};
 
 // ---------------------------------------------------------------- settings
 const QUALITY = {
@@ -213,7 +215,7 @@ async function buildTerrain() {
   heights = new Float32Array(N * N);
   for (let iz = 0; iz < N; iz++) {
     for (let ix = 0; ix < N; ix++) heights[iz * N + ix] = rawHeight(-SIZE / 2 + ix * CELL, -SIZE / 2 + iz * CELL);
-    if (iz % 32 === 0) { setLoad(0.05 + 0.35 * iz / N); await tick(); }
+    if (iz % 32 === 0) { setLoad(0.3 + 0.2 * iz / N); await tick(); }
   }
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
@@ -222,6 +224,8 @@ async function buildTerrain() {
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
+  const tints = new Float32Array(pos.count * 3);
+  const splat = new Float32Array(pos.count * 4);
   grassMaskArr = new Float32Array(pos.count);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
@@ -250,12 +254,61 @@ async function buildTerrain() {
     const snowT = smooth(165, 195, h + n1 * 30) * (1 - smooth(0.35, 0.55, slope));
     c.lerp(COL.snow, snowT); grassAmt *= 1 - snowT;
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+    // texture weights (sand, grass, rock, snow) + a gentle colour tint for variety
+    const beach = h < 2.8 + n2 * 1.5 ? 1 : 1 - smooth(2.8, 5, h);
+    let w = [beach, 1 - beach, 0, 0];
+    const rk = h > -1 ? rockT : 0;
+    w = w.map((v, k) => v * (1 - rk) + (k === 2 ? rk : 0));
+    w = w.map((v, k) => v * (1 - snowT) + (k === 3 ? snowT : 0));
+    splat.set(w, i * 4);
+    const dryT = smooth(0.55, 0.85, n2) * 0.5 + smooth(60, 120, h) * 0.5, shade = 1 - smooth(0.05, 0.35, forest) * 0.3;
+    let tr = lerp(1, 1.25, dryT * 0.6) * shade, tg = lerp(1, 1.0, dryT) * shade, tb = lerp(1, 0.85, dryT) * shade;
+    if (h < -1) { const d = lerp(0.55, 0.9, smooth(-10, -1, h)); tr *= d; tg *= d; tb *= d; }
+    if (city) { const cm = smooth(0.6, 0.98, cityBlend(city, x, z)); tr = lerp(tr, 0.6, cm); tg = lerp(tg, 0.6, cm); tb = lerp(tb, 0.62, cm); }
+    tints[i * 3] = tr; tints[i * 3 + 1] = tg; tints[i * 3 + 2] = tb;
     grassMaskArr[i] = Math.max(0, grassAmt * (0.55 + 0.45 * smooth(0.25, 0.7, n1 + n2 * 0.3)));
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const detail = makeDetailTexture();
-  detail.repeat.set(SIZE / 7, SIZE / 7);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, bumpMap: detail, bumpScale: 2.0, roughness: 0.95, metalness: 0 });
+  let mat;
+  if (TEX.grass_diff && TEX.grass_nor) {
+    geo.setAttribute('color', new THREE.BufferAttribute(tints, 3));
+    geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
+    const rep = SIZE / 5; // grass photo tile = 5 m
+    TEX.grass_diff.repeat.set(rep, rep); TEX.grass_nor.repeat.set(rep, rep);
+    mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.grass_diff, normalMap: TEX.grass_nor, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.95, metalness: 0 });
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, {
+        tSand: { value: TEX.sand_diff }, tRock: { value: TEX.rock_diff }, tSnow: { value: TEX.snow_diff },
+        nSand: { value: TEX.sand_nor }, nRock: { value: TEX.rock_nor }, nSnow: { value: TEX.snow_nor },
+      });
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 splat;\nvarying vec4 vSplat;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vSplat;\nuniform sampler2D tSand, tRock, tSnow, nSand, nRock, nSnow;')
+        .replace('#include <map_fragment>', `
+          vec4 sw = vSplat / max(vSplat.x + vSplat.y + vSplat.z + vSplat.w, 1e-3);
+          vec2 tuv = vMapUv;
+          // two scales per layer hide the tiling
+          vec3 cG = mix(texture2D(map, tuv).rgb, texture2D(map, tuv * 0.173 + 0.31).rgb, 0.45) * vec3(0.72, 1.08, 0.42);
+          vec3 cS = mix(texture2D(tSand, tuv * 0.7).rgb, texture2D(tSand, tuv * 0.13).rgb, 0.4);
+          vec3 cR = mix(texture2D(tRock, tuv * 0.3).rgb, texture2D(tRock, tuv * 0.071).rgb, 0.45);
+          vec3 cW = texture2D(tSnow, tuv * 0.5).rgb;
+          diffuseColor.rgb *= cS * sw.x + cG * sw.y + cR * sw.z + cW * sw.w;`)
+        .replace('#include <normal_fragment_maps>', `
+          vec3 mG = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
+          vec3 mS = texture2D(nSand, vNormalMapUv * 0.7).xyz * 2.0 - 1.0;
+          vec3 mR = texture2D(nRock, vNormalMapUv * 0.3).xyz * 2.0 - 1.0;
+          vec3 mW = texture2D(nSnow, vNormalMapUv * 0.5).xyz * 2.0 - 1.0;
+          vec3 mapN = mS * sw.x + mG * sw.y + mR * sw.z + mW * sw.w;
+          mapN.xy *= normalScale;
+          normal = normalize(tbn * mapN);`);
+    };
+  } else {
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const detail = makeDetailTexture();
+    detail.repeat.set(SIZE / 7, SIZE / 7);
+    mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, bumpMap: detail, bumpScale: 2.0, roughness: 0.95, metalness: 0 });
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true; mesh.castShadow = true;
   scene.add(mesh);
@@ -452,9 +505,8 @@ function buildGrass() {
 }
 
 // ---------------------------------------------------------------- trees + rocks
-function displace(geo, amt, freq) {
-  geo.deleteAttribute('normal'); geo.deleteAttribute('uv');
-  geo = mergeVertices(geo, 1e-3);
+function displace(geo, amt, freq, keepUV = false) {
+  if (!keepUV) { geo.deleteAttribute('normal'); geo.deleteAttribute('uv'); geo = mergeVertices(geo, 1e-3); }
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -492,7 +544,7 @@ function pineGeometry() {
 }
 function broadleafGeometry() {
   let trunk = new THREE.CylinderGeometry(0.22, 0.42, 5, 8, 4); trunk.translate(0, 2.5, 0);
-  trunk = displace(trunk, 0.08, 1.4);
+  trunk = displace(trunk, 0.08, 1.4, true);
   colorByHeight(trunk, 0, 5, C(0x30261c), C(0x6a5a48));
   const parts = [];
   const blobs = [[0, 6.2, 0, 2.6], [1.5, 5.4, 0.6, 1.8], [-1.4, 5.6, -0.4, 1.9], [0.3, 5.2, -1.5, 1.7], [-0.4, 5.3, 1.5, 1.7], [0.2, 7.5, 0.2, 1.7]];
@@ -507,7 +559,10 @@ function rockGeometry() {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * 0.65);
   g.computeVertexNormals();
-  colorByHeight(g, -0.6, 0.6, C(0x4a4845), C(0x8a857d));
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = Math.atan2(p.getZ(i), p.getX(i)) / (Math.PI * 2) + 0.5; uv[i * 2 + 1] = p.getY(i) * 0.5 + 0.5; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  colorByHeight(g, -0.6, 0.6, C(0x8a8680), C(0xd0ccc4));
   return g;
 }
 
@@ -516,7 +571,9 @@ const gridKey = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
 function addCollider(x, z, r) { const k = gridKey(x, z); if (!treeGrid.has(k)) treeGrid.set(k, []); treeGrid.get(k).push([x, z, r]); }
 
 async function buildVegetation() {
-  const barkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const bark = TEX.bark_diff ? { map: TEX.bark_diff, normalMap: TEX.bark_nor } : {};
+  if (TEX.bark_diff) { TEX.bark_diff.repeat.set(2, 3); TEX.bark_nor.repeat.set(2, 3); }
+  const barkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, ...bark });
   const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
   const kinds = [pineGeometry(), broadleafGeometry()];
   const total = Q().trees;
@@ -561,7 +618,9 @@ async function buildVegetation() {
   });
   setLoad(0.8); await tick();
 
-  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, map: null, flatShading: false });
+  const rockTex = TEX.rock_diff ? { map: TEX.rock_diff.clone(), normalMap: TEX.rock_nor.clone() } : {};
+  if (rockTex.map) for (const t of [rockTex.map, rockTex.normalMap]) { t.repeat.set(3, 1.5); t.needsUpdate = true; }
+  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, ...rockTex });
   const rg = rockGeometry();
   const rocks = new THREE.InstancedMesh(rg, rockMat, Q().rocks);
   let n = 0; tries = 0;
@@ -1161,10 +1220,13 @@ function chooseDevice() {
   initQualityButtons();
   await tick();
   setLoad(0.02);
+  $('loading').firstChild.textContent = 'טוען טקסטורות… ';
+  TEX = await loadTextures(renderer, (p) => setLoad(p * 0.3));
+  $('loading').firstChild.textContent = 'יוצר את העולם… ';
   city = planCity(baseHeight, SIZE, rand);
   const { colors } = await buildTerrain();
   findSpawn();
-  cityFx = buildCity(city, scene, renderer, rand);
+  cityFx = buildCity(city, scene, renderer, rand, TEX);
   setLoad(0.45); await tick();
   buildWater();
   buildGrass();
