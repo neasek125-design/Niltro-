@@ -19,9 +19,16 @@ const QUALITY = {
   low:    { label: 'נמוך',      seg: 256, grass: 25000,  grassR: 32, trees: 2800, rocks: 700,  shadow: 1024, water: 256,  bloomScale: 0.5, traffic: 10, parked: 14 },
 };
 const params = new URLSearchParams(location.search);
-const coarse = matchMedia('(pointer: coarse)').matches;
-let qualityKey = params.get('q') && QUALITY[params.get('q')] ? params.get('q') : coarse ? 'low' : 'high';
-if (coarse && (qualityKey === '8k' || qualityKey === 'ultra')) qualityKey = 'medium';
+// device version: 'mobile' or 'desktop' — chosen on the first screen (or carried in the URL)
+let device = params.get('device') === 'mobile' || params.get('device') === 'desktop' ? params.get('device') : null;
+let qualityKey = 'high';
+function applyDevice(d) {
+  device = d;
+  document.body.classList.toggle('mobile', d === 'mobile');
+  const q = params.get('q');
+  qualityKey = q && QUALITY[q] ? q : d === 'mobile' ? 'low' : 'high';
+  if (d === 'mobile' && (qualityKey === '8k' || qualityKey === 'ultra')) qualityKey = 'medium';
+}
 const Q = () => QUALITY[qualityKey];
 
 const SIZE = 1800;           // world size in meters
@@ -718,7 +725,7 @@ function findSpawn() {
 
 const keys = {};
 let running = false, started = false, bigMap = false, collected = 0, startTime = 0, winTime = 0, timeWarp = 1;
-const isTouch = matchMedia('(pointer: coarse)').matches;
+let isTouch = false;
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (!running) return;
@@ -739,7 +746,7 @@ document.addEventListener('pointerlockchange', () => {
 
 // touch: left half joystick area on the right side, drag elsewhere to look
 const touch = { move: new THREE.Vector2(), stickId: null, lookId: null, lx: 0, ly: 0, jump: false };
-if (isTouch) {
+function setupTouch() {
   const stick = $('stick'), knob = $('knob');
   stick.addEventListener('touchstart', (e) => { touch.stickId = e.changedTouches[0].identifier; e.preventDefault(); }, { passive: false });
   addEventListener('touchmove', (e) => {
@@ -1059,7 +1066,10 @@ function pause() {
 function resume() {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   $('menu').classList.add('hidden'); $('win').classList.add('hidden'); $('hud').classList.remove('hidden');
-  if (isTouch) $('touch').classList.remove('hidden');
+  if (isTouch) {
+    $('touch').classList.remove('hidden');
+    try { const r = document.documentElement.requestFullscreen?.(); if (r) r.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch {}
+  }
   else renderer.domElement.requestPointerLock();
   if (!started) {
     started = true; startTime = performance.now();
@@ -1075,17 +1085,18 @@ function win() {
   $('winStats').textContent = `זמן: ${Math.floor(winTime / 60)}:${String(Math.floor(winTime % 60)).padStart(2, '0')}`;
   $('win').classList.remove('hidden'); $('hud').classList.add('hidden');
 }
-$('againBtn').onclick = () => { location.search = `?q=${qualityKey}&seed=${Math.floor(Math.random() * 1e9)}`; };
+$('againBtn').onclick = () => { location.search = `?device=${device}&q=${qualityKey}&seed=${Math.floor(Math.random() * 1e9)}`; };
 $('exploreBtn').onclick = () => { $('win').classList.add('hidden'); resume(); };
 $('startBtn').onclick = resume;
-document.querySelectorAll('#quality button').forEach((b) => {
+$('switchDevice').onclick = () => { location.search = `?seed=${SEED}`; };
+function initQualityButtons() { document.querySelectorAll('#quality button').forEach((b) => {
   b.classList.toggle('sel', b.dataset.q === qualityKey);
   b.onclick = () => {
     if (b.dataset.q === qualityKey) return;
     // geometry density depends on quality, so regenerate the same world (same seed)
-    location.search = `?q=${b.dataset.q}&seed=${SEED}${started ? '' : ''}&go=0`;
+    location.search = `?device=${device}&q=${b.dataset.q}&seed=${SEED}`;
   };
-});
+}); }
 
 // ---------------------------------------------------------------- main loop
 const clock = new THREE.Clock();
@@ -1135,7 +1146,19 @@ function animate() {
 }
 
 // ---------------------------------------------------------------- boot
+function chooseDevice() {
+  return new Promise((resolve) => {
+    $('menu').classList.add('hidden'); $('device').classList.remove('hidden');
+    document.querySelectorAll('#device [data-device]').forEach((b) => {
+      b.onclick = () => { $('device').classList.add('hidden'); $('menu').classList.remove('hidden'); resolve(b.dataset.device); };
+    });
+  });
+}
 (async function boot() {
+  applyDevice(device || await chooseDevice());
+  isTouch = device === 'mobile';
+  if (isTouch) setupTouch();
+  initQualityButtons();
   await tick();
   setLoad(0.02);
   city = planCity(baseHeight, SIZE, rand);

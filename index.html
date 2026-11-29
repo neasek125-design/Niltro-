@@ -43,6 +43,18 @@
   <button id="carBtn" class="hidden">🚗</button>
 </div>
 
+<!-- Device version picker -->
+<div id="device" class="overlay hidden">
+  <div class="card">
+    <h1>אי הקריסטלים</h1>
+    <p class="sub">באיזה מכשיר אתה משחק?</p>
+    <div id="deviceChoices">
+      <button data-device="mobile"><span class="dev-icon">📱</span><b>טלפון / טאבלט</b><small>שליטה במגע, ג׳ויסטיק על המסך, גרפיקה קלה</small></button>
+      <button data-device="desktop"><span class="dev-icon">💻</span><b>מחשב</b><small>מקלדת ועכבר, גרפיקה עד 8K</small></button>
+    </div>
+  </div>
+</div>
+
 <!-- Start / pause menu -->
 <div id="menu" class="overlay">
   <div class="card">
@@ -60,6 +72,7 @@
       </div>
       <div id="resInfo"></div>
       <button id="startBtn">התחל לשחק</button>
+      <button id="switchDevice" class="ghost">החלף גרסה (טלפון / מחשב)</button>
       <div class="touch-help">👆 גרור אצבע על המסך כדי להסתכל<br>🕹️ ג׳ויסטיק בצד ימין למטה כדי ללכת<br>⤒ כפתור קפיצה מעל הג׳ויסטיק<br>🚗 ליד רכב יופיע כפתור כניסה</div>
       <div class="keys">
         <div><kbd>W A S D</kbd> תנועה</div>
