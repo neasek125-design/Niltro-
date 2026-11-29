@@ -27,6 +27,7 @@
       <span id="targetDist">—</span>
     </div>
     <div class="pill" id="clock">09:30</div>
+    <div class="pill hidden" id="speed">0 קמ״ש</div>
   </div>
   <div id="crosshair"></div>
   <canvas id="minimap" width="400" height="400"></canvas>
@@ -39,30 +40,33 @@
 <div id="touch" class="hidden">
   <div id="stick"><div id="knob"></div></div>
   <button id="jumpBtn">⤒</button>
+  <button id="carBtn" class="hidden">🚗</button>
 </div>
 
 <!-- Start / pause menu -->
 <div id="menu" class="overlay">
   <div class="card">
     <h1>אי הקריסטלים</h1>
-    <p class="sub">עולם פתוח לחקירה. יש על האי 10 קריסטלים זוהרים, ותפקידך למצוא את כולם.</p>
+    <p class="sub">אי עם עיר, רכבים ועולם פתוח. מצא את 10 הקריסטלים הזוהרים, ברגל או ברכב.</p>
     <div id="loading">יוצר את העולם… <span id="loadPct">0%</span></div>
     <div id="menuBody" class="hidden">
       <div class="label">איכות גרפיקה</div>
       <div id="quality">
-        <button data-q="ultra">4K אולטרה</button>
+        <button data-q="8k" class="desk-only">8K</button>
+        <button data-q="ultra" class="desk-only">4K</button>
         <button data-q="high" class="sel">גבוה</button>
         <button data-q="medium">בינוני</button>
         <button data-q="low">נמוך</button>
       </div>
       <div id="resInfo"></div>
       <button id="startBtn">התחל לשחק</button>
-      <div class="touch-help">👆 גרור אצבע על המסך כדי להסתכל<br>🕹️ ג׳ויסטיק בצד ימין למטה כדי ללכת<br>⤒ כפתור קפיצה מעל הג׳ויסטיק</div>
+      <div class="touch-help">👆 גרור אצבע על המסך כדי להסתכל<br>🕹️ ג׳ויסטיק בצד ימין למטה כדי ללכת<br>⤒ כפתור קפיצה מעל הג׳ויסטיק<br>🚗 ליד רכב יופיע כפתור כניסה</div>
       <div class="keys">
         <div><kbd>W A S D</kbd> תנועה</div>
         <div><kbd>עכבר</kbd> הסתכלות</div>
         <div><kbd>Shift</kbd> ריצה</div>
         <div><kbd>רווח</kbd> קפיצה</div>
+        <div><kbd>E</kbd> כניסה / יציאה מרכב</div>
         <div><kbd>F</kbd> מצב תעופה</div>
         <div><kbd>M</kbd> מפה גדולה</div>
         <div><kbd>T</kbd> הרצת הזמן</div>

@@ -29,7 +29,7 @@ html, body {
 h1 { margin: 0 0 6px; font-size: clamp(28px, 5vw, 44px); letter-spacing: 0.5px; }
 .sub { margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
 .label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-#quality { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#quality { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
 #quality button { padding: 10px 4px; font-size: 14px; }
 button {
   font: inherit; color: var(--ink); cursor: pointer;
@@ -106,7 +106,9 @@ kbd {
 
 .touch-help { display: none; margin-top: 16px; font-size: 14px; color: var(--muted); line-height: 1.6; }
 @media (pointer: coarse) {
-  .keys { display: none; }
+  .keys, .desk-only { display: none; }
   .touch-help { display: block; }
   .card { padding: 20px; }
 }
+#carBtn { position: absolute; bottom: 210px; right: 150px; min-width: 64px; height: 60px; border-radius: 30px; font-size: 20px; pointer-events: auto; background: rgba(31,182,201,0.35); }
+#speed { font-variant-numeric: tabular-nums; min-width: 96px; justify-content: center; }

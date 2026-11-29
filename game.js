@@ -7,17 +7,21 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { planCity, cityBlend, inCity, lotLift, hitBuilding, pushOutOfBuildings, buildCity, drawCityOnMap } from './city.js';
+import { Vehicles } from './vehicles.js';
 
 // ---------------------------------------------------------------- settings
 const QUALITY = {
-  ultra:  { label: '4K אולטרה', seg: 512, grass: 260000, grassR: 75, trees: 9000, rocks: 2200, shadow: 4096, water: 1024, bloomScale: 0.5 },
-  high:   { label: 'גבוה',      seg: 384, grass: 150000, grassR: 60, trees: 6500, rocks: 1600, shadow: 2048, water: 512,  bloomScale: 0.5 },
-  medium: { label: 'בינוני',    seg: 320, grass: 70000,  grassR: 45, trees: 4500, rocks: 1100, shadow: 2048, water: 512,  bloomScale: 0.5 },
-  low:    { label: 'נמוך',      seg: 256, grass: 25000,  grassR: 32, trees: 2800, rocks: 700,  shadow: 1024, water: 256,  bloomScale: 0.5 },
+  '8k':   { label: '8K',        seg: 640, grass: 320000, grassR: 85, trees: 10000, rocks: 2600, shadow: 4096, water: 1024, bloomScale: 0.35, traffic: 40, parked: 45 },
+  ultra:  { label: '4K אולטרה', seg: 512, grass: 260000, grassR: 75, trees: 9000, rocks: 2200, shadow: 4096, water: 1024, bloomScale: 0.5, traffic: 36, parked: 40 },
+  high:   { label: 'גבוה',      seg: 384, grass: 150000, grassR: 60, trees: 6500, rocks: 1600, shadow: 2048, water: 512,  bloomScale: 0.5, traffic: 28, parked: 32 },
+  medium: { label: 'בינוני',    seg: 320, grass: 70000,  grassR: 45, trees: 4500, rocks: 1100, shadow: 2048, water: 512,  bloomScale: 0.5, traffic: 18, parked: 22 },
+  low:    { label: 'נמוך',      seg: 256, grass: 25000,  grassR: 32, trees: 2800, rocks: 700,  shadow: 1024, water: 256,  bloomScale: 0.5, traffic: 10, parked: 14 },
 };
 const params = new URLSearchParams(location.search);
 const coarse = matchMedia('(pointer: coarse)').matches;
 let qualityKey = params.get('q') && QUALITY[params.get('q')] ? params.get('q') : coarse ? 'low' : 'high';
+if (coarse && (qualityKey === '8k' || qualityKey === 'ultra')) qualityKey = 'medium';
 const Q = () => QUALITY[qualityKey];
 
 const SIZE = 1800;           // world size in meters
@@ -80,7 +84,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // height function: rolling hills + ridged mountains + island falloff
-function rawHeight(x, z) {
+function baseHeight(x, z) {
   const hills = fbm(x * 0.0016, z * 0.0016, 6) * 38;
   const mMask = smooth(-0.15, 0.55, fbm(x * 0.0007 + 31.7, z * 0.0007 - 12.3, 3));
   const mtn = Math.pow(ridged(x * 0.0021 + 100, z * 0.0021 - 50, 6), 1.6) * 230 * mMask;
@@ -93,6 +97,25 @@ function rawHeight(x, z) {
   // gentle beaches: flatten close to sea level
   if (h > -2 && h < 3) h = lerp(h, 0.6 + h * 0.35, 0.6);
   return h;
+}
+
+let city = null;
+function rawHeight(x, z) {
+  const h = baseHeight(x, z);
+  if (!city) return h;
+  const m = cityBlend(city, x, z);
+  return m > 0 ? lerp(h, city.h, m) : h;
+}
+// ground including raised sidewalks in the city
+function getGround(x, z) { return getHeight(x, z) + (city ? lotLift(city, x, z) : 0); }
+function isBlocked(x, z, r) {
+  if (city && hitBuilding(city, x, z, r)) return true;
+  const cx = Math.floor(x / 10), cz = Math.floor(z / 10);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const list = treeGrid.get(`${cx + i},${cz + j}`); if (!list) continue;
+    for (const [tx, tz, tr] of list) if (Math.hypot(x - tx, z - tz) < tr + r) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- loading UI
@@ -117,6 +140,7 @@ let pixelRatio = 1;
 function computePixelRatio() {
   const dpr = window.devicePixelRatio || 1;
   switch (qualityKey) {
+    case '8k': return Math.min(5, Math.max(dpr, 7680 / Math.max(1, innerWidth)));    // 7680px-wide internal render
     case 'ultra': return Math.min(3, Math.max(dpr, 3840 / Math.max(1, innerWidth))); // true 3840px-wide internal render (supersampled if screen is smaller)
     case 'high': return Math.min(dpr, 1.5);
     case 'medium': return Math.min(dpr, 1);
@@ -173,7 +197,7 @@ function makeDetailTexture(size = 512) {
 const C = (hex) => new THREE.Color(hex);
 const COL = {
   sand: C(0xcdb98f), wetSand: C(0x8f7d5d), grass1: C(0x4f7a2a), grass2: C(0x6c8a33), dry: C(0x8f8a4a),
-  forest: C(0x35561f), rock: C(0x6f6a64), rock2: C(0x55524f), snow: C(0xf2f5f8), seabed: C(0x6b6150),
+  forest: C(0x35561f), rock: C(0x6f6a64), rock2: C(0x55524f), snow: C(0xf2f5f8), seabed: C(0x6b6150), concrete: C(0x77746e),
 };
 let grassMaskArr;
 
@@ -209,6 +233,10 @@ async function buildTerrain() {
       const sandBlend = 1 - smooth(2.8, 5, h);
       c.lerp(COL.sand, sandBlend);
       grassAmt *= 1 - sandBlend;
+    }
+    if (city) {
+      const cm = cityBlend(city, x, z);
+      if (cm > 0.01) { c.lerp(COL.concrete, smooth(0.6, 0.98, cm)); grassAmt *= 1 - smooth(0.3, 0.7, cm); }
     }
     const rockT = Math.max(smooth(0.18, 0.32, slope + n2 * 0.06), smooth(130, 170, h + n1 * 25) * 0.9);
     if (h > -1) { c.lerp(n2 > 0.5 ? COL.rock : COL.rock2, rockT); grassAmt *= 1 - rockT; }
@@ -492,7 +520,7 @@ async function buildVegetation() {
     const x = (rand() * 2 - 1) * SIZE * 0.47, z = (rand() * 2 - 1) * SIZE * 0.47;
     const h = getHeight(x, z);
     if (h < 4 || h > 150) continue;
-    if (Math.hypot(x - spawn.x, z - spawn.z) < 18) continue;
+    if (inCity(city, x, z, 10)) continue;
     const slope = getSlope(x, z);
     if (slope > 0.55) continue;
     const forest = fbm(x * 0.004 + 40, z * 0.004 + 40, 3);
@@ -500,6 +528,12 @@ async function buildVegetation() {
     if (rand() > p) continue;
     const pine = h > 55 ? rand() < 0.9 : rand() < 0.45;
     lists[pine ? 0 : 1].push([x, h, z]);
+  }
+  for (const pk of city.parks) {
+    for (let k = 0; k < 7; k++) {
+      const x = lerp(pk.x0 + 4, pk.x1 - 4, rand()), z = lerp(pk.z0 + 4, pk.z1 - 4, rand());
+      lists[1].push([x, city.h + 0.2, z]);
+    }
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   kinds.forEach((k, ki) => {
@@ -528,7 +562,7 @@ async function buildVegetation() {
     tries++;
     const x = (rand() * 2 - 1) * SIZE * 0.47, z = (rand() * 2 - 1) * SIZE * 0.47;
     const h = getHeight(x, z);
-    if (h < -3) continue;
+    if (h < -3 || inCity(city, x, z, 6)) continue;
     const slope = getSlope(x, z);
     const pr = 0.15 + smooth(0.2, 0.6, slope) * 0.7 + smooth(80, 160, h) * 0.4;
     if (rand() > pr) continue;
@@ -567,9 +601,9 @@ function buildCrystals() {
     const x = (rand() * 2 - 1) * SIZE * 0.42, z = (rand() * 2 - 1) * SIZE * 0.42;
     const h = getHeight(x, z);
     if (h < 4 || h > 200 || getSlope(x, z) > 0.6) continue;
-    if (Math.hypot(x - spawn.x, z - spawn.z) < 90) continue;
+    if (Math.hypot(x - spawn.x, z - spawn.z) < 90 || hitBuilding(city, x, z, 3)) continue;
     if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < 160 - tries / 400)) continue;
-    placed.push([x, z, h]);
+    placed.push([x, z, getGround(x, z)]);
   }
   for (const [x, z, h] of placed) {
     const g = new THREE.Group();
@@ -591,7 +625,7 @@ function buildCrystals() {
 // ---------------------------------------------------------------- post processing
 let composer, bloom;
 function buildComposer() {
-  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: qualityKey === 'low' ? 0 : 4 });
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: ['low', 'ultra', '8k'].includes(qualityKey) ? 0 : 4 });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.45, 2.2);
@@ -608,7 +642,7 @@ function resize() {
     bloom.setSize(innerWidth * pixelRatio * Q().bloomScale, innerHeight * pixelRatio * Q().bloomScale);
   }
   const [w, h] = renderRes();
-  $('resInfo').textContent = `Render: ${w}×${h}${qualityKey === 'ultra' && w >= 3800 ? '  (4K)' : ''}`;
+  $('resInfo').textContent = `Render: ${w}×${h}${w >= 7600 ? '  (8K)' : w >= 3800 ? '  (4K)' : ''}`;
 }
 addEventListener('resize', resize);
 
@@ -639,6 +673,8 @@ function updateSky(force = false) {
   stars.material.opacity = 1 - smooth(-0.15, 0.05, sunDir.y);
   cloudMat.uniforms.uSunDir.value.copy(sunDir); cloudMat.uniforms.uSunCol.value.copy(sunCol); cloudMat.uniforms.uDay.value = day;
   beamMat.uniforms.uNight.value = 1 - day;
+  nightF = 1 - day;
+  if (cityFx) cityFx.setNight(nightF);
   skyU.uNight.value = 1 - smooth(-0.2, 0.02, sunDir.y);
   if (water) {
     water.material.uniforms.sunDirection.value.copy(lightDir);
@@ -664,7 +700,13 @@ function updateSky(force = false) {
 // ---------------------------------------------------------------- player + input
 const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: false, fly: false, swim: false, bob: 0, stride: 0 };
 const spawn = new THREE.Vector3();
+let spawnYaw = null;
 function findSpawn() {
+  if (city) {
+    const L = city.lots.find((l) => !l.park && Math.hypot((l.x0 + l.x1) / 2 - city.x, (l.z0 + l.z1) / 2 - city.z) > city.half * 0.5) || city.lots[0];
+    const x = L.x1 - 1.5, z = (L.z0 + L.z1) / 2;
+    spawn.set(x, getGround(x, z), z); spawnYaw = Math.PI; return;
+  }
   for (let r = 0; r < 600; r += 6) {
     for (let a = 0; a < Math.PI * 2; a += 0.3) {
       const x = Math.cos(a) * r, z = Math.sin(a) * r, h = getHeight(x, z);
@@ -680,7 +722,8 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (!running) return;
-  if (e.code === 'KeyF') { player.fly = !player.fly; player.vel.set(0, 0, 0); $('modeTag').textContent = player.fly ? '✈ מצב תעופה' : ''; }
+  if (e.code === 'KeyE') toggleCar();
+  if (e.code === 'KeyF' && !vehicles?.driven) { player.fly = !player.fly; player.vel.set(0, 0, 0); $('modeTag').textContent = player.fly ? '✈ מצב תעופה' : ''; }
   if (e.code === 'KeyM') { bigMap = !bigMap; $('minimap').classList.toggle('big', bigMap); }
   if (e.code === 'Space') e.preventDefault();
 });
@@ -719,7 +762,9 @@ if (isTouch) {
       if (t.identifier === touch.lookId) touch.lookId = null;
     }
   });
-  $('jumpBtn').addEventListener('touchstart', (e) => { touch.jump = true; e.preventDefault(); }, { passive: false });
+  $('jumpBtn').addEventListener('touchstart', (e) => { touch.jump = true; touch.held = true; e.preventDefault(); }, { passive: false });
+  $('jumpBtn').addEventListener('touchend', () => { touch.held = false; });
+  $('carBtn').addEventListener('touchstart', (e) => { toggleCar(); e.preventDefault(); }, { passive: false });
 }
 
 function collide(p) {
@@ -731,6 +776,72 @@ function collide(p) {
       if (d < min && d > 1e-4) { p.x = x + (dx / d) * min; p.z = z + (dz / d) * min; }
     }
   }
+  if (city) pushOutOfBuildings(city, p, 0.4);
+  if (vehicles) {
+    for (const c of vehicles.cars) {
+      const h = c.userData.heading, fx = Math.cos(h), fz = Math.sin(h);
+      if (Math.abs(c.position.x - p.x) > 5 || Math.abs(c.position.z - p.z) > 5 || p.y > c.position.y + 1.4) continue;
+      for (const o of [-1.25, 0, 1.25]) {
+        const cx = c.position.x + fx * o, cz = c.position.z + fz * o, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz), min = 1.25;
+        if (d < min && d > 1e-4) { p.x = cx + (dx / d) * min; p.z = cz + (dz / d) * min; }
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- cars: enter / exit / drive
+let vehicles = null, cityFx = null, nightF = 0, engine = null;
+function headingToYaw(h) { return Math.atan2(-Math.cos(h), -Math.sin(h)); }
+function toggleCar() {
+  if (!vehicles || !running) return;
+  if (vehicles.driven) {
+    const h = vehicles.driven.userData.heading;
+    const out = vehicles.exit();
+    player.pos.copy(out); player.vel.set(0, 0, 0); player.yaw = headingToYaw(h); player.pitch = 0;
+    $('speed').classList.add('hidden');
+    if (engine) engine.gain.gain.value = 0;
+  } else {
+    const c = vehicles.nearest(player.pos, 4.5);
+    if (!c) return;
+    vehicles.enter(c); player.fly = false; $('modeTag').textContent = '';
+    $('speed').classList.remove('hidden');
+    initEngine();
+    toast(isTouch ? 'ג׳ויסטיק: גז ובלם / היגוי · ⤒ בלם' : 'W/S גז ורוורס · A/D היגוי · Shift טורבו · רווח בלם · E יציאה', 3500);
+  }
+}
+function initEngine() {
+  if (engine || !actx) return;
+  const o = actx.createOscillator(), o2 = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain();
+  o.type = 'sawtooth'; o2.type = 'square'; o2.detune.value = -1200;
+  f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 2;
+  g.gain.value = 0;
+  o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start();
+  engine = { o, o2, f, gain: g };
+}
+function updateDriving(dt) {
+  const car = vehicles.driven, u = car.userData;
+  const h = u.heading, fx = Math.cos(h), fz = Math.sin(h);
+  player.pos.copy(car.position); player.yaw = headingToYaw(h);
+  const desired = new THREE.Vector3(car.position.x - fx * 9, car.position.y + 3.4, car.position.z - fz * 9);
+  desired.y = Math.max(desired.y, getGround(desired.x, desired.z) + 1.2);
+  camera.position.lerp(desired, 1 - Math.exp(-6 * dt));
+  camera.lookAt(car.position.x + fx * 5, car.position.y + 1.3, car.position.z + fz * 5);
+  const kmh = Math.round(Math.abs(u.speed) * 3.6);
+  $('speed').textContent = `${kmh} km/h`;
+  touch.jump = false;
+  if (engine) {
+    const sp = Math.abs(u.speed), gear = sp < 12 ? sp / 12 : sp < 24 ? (sp - 12) / 12 : (sp - 24) / 28;
+    const f = 45 + gear * 70 + sp * 1.2;
+    engine.o.frequency.value = f; engine.o2.frequency.value = f;
+    engine.gain.gain.value = 0.05 + Math.min(0.06, sp * 0.002);
+  }
+}
+function carInput() {
+  if (!vehicles?.driven) return { throttle: 0, steer: 0, brake: false, boost: false };
+  let throttle = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  let steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  if (touch.move.lengthSq() > 0.01) { throttle = -touch.move.y; steer = touch.move.x; }
+  return { throttle, steer, brake: !!(keys.Space || touch.held), boost: !!(keys.ShiftLeft || keys.ShiftRight) };
 }
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), wish = new THREE.Vector3();
@@ -759,20 +870,20 @@ function updatePlayer(dt) {
     if (keys.KeyC || keys.ControlLeft) p.y -= sp * dt;
     p.y = Math.max(p.y, Math.max(getHeight(p.x, p.z), WATER) + 0.5);
   } else {
-    const ground = getHeight(p.x, p.z);
+    const ground = getGround(p.x, p.z);
     player.swim = ground < WATER - 1.3 && p.y <= WATER - 1.2;
     const speed = player.swim ? 3.2 : run ? 11 : 5.2;
     const accel = player.onGround || player.swim ? 10 : 2.5;
     player.vel.x = lerp(player.vel.x, wish.x * speed, Math.min(1, accel * dt));
     player.vel.z = lerp(player.vel.z, wish.z * speed, Math.min(1, accel * dt));
     const nx = p.x + player.vel.x * dt, nz = p.z + player.vel.z * dt;
-    const nh = getHeight(nx, nz);
+    const nh = getGround(nx, nz);
     const step = Math.hypot(nx - p.x, nz - p.z);
-    const climb = step > 1e-5 ? (nh - ground) / step : 0;
+    const climb = step > 1e-5 && nh - ground > 0.3 ? (nh - ground) / step : 0;
     if (player.onGround && climb > 1.25) { player.vel.x *= 0.2; player.vel.z *= 0.2; } // too steep
     else { p.x = nx; p.z = nz; }
     collide(p);
-    const g = getHeight(p.x, p.z);
+    const g = getGround(p.x, p.z);
     if (player.swim) {
       p.y = lerp(p.y, WATER - 1.35 + Math.sin(performance.now() * 0.002) * 0.08, Math.min(1, 4 * dt));
       player.vel.y = 0; player.onGround = false;
@@ -866,6 +977,7 @@ function buildMinimap(colors) {
     img.data[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
+  if (city) drawCityOnMap(city, ctx, S, SIZE);
   mapImg = cv;
 }
 const mctx = $('minimap').getContext('2d');
@@ -951,8 +1063,8 @@ function resume() {
   else renderer.domElement.requestPointerLock();
   if (!started) {
     started = true; startTime = performance.now();
-    player.pos.copy(spawn); player.yaw = Math.atan2(spawn.x, spawn.z);
-    setTimeout(() => toast('מצא את 10 הקריסטלים הזוהרים! עקוב אחרי קרני האור והחץ למעלה', 5000), 600);
+    player.pos.copy(spawn); player.yaw = spawnYaw ?? Math.atan2(spawn.x, spawn.z);
+    setTimeout(() => toast(isTouch ? 'מצא את 10 הקריסטלים! גש לרכב ולחץ 🚗 כדי לנהוג' : 'מצא את 10 הקריסטלים! גש לרכב ולחץ E כדי לנהוג', 5000), 600);
   }
   running = true;
 }
@@ -983,8 +1095,14 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
+  if (vehicles) vehicles.update(dt, { night: nightF, playerPos: vehicles.driven ? null : player.pos, input: running ? carInput() : { throttle: 0, steer: 0 } });
   if (running) {
-    updatePlayer(dt);
+    if (vehicles?.driven) updateDriving(dt); else updatePlayer(dt);
+    timeWarp = keys.KeyT ? 60 : 1;
+    const near = !vehicles?.driven && vehicles?.nearest(player.pos, 4.5);
+    $('carBtn').classList.toggle('hidden', !(isTouch && (near || vehicles?.driven)));
+    $('carBtn').textContent = vehicles?.driven ? 'יציאה' : '🚗';
+    if (!player.fly) $('modeTag').textContent = near && !isTouch ? 'E · כניסה לרכב' : '';
     timeOfDay = (timeOfDay + (dt * timeWarp * 24) / 900) % 24; // full day = 15 minutes
     updateHUD(dt);
     if (windGain) windGain.gain.value = lerp(windGain.gain.value, 0.1 + smooth(20, 200, player.pos.y) * 0.35, dt);
@@ -992,10 +1110,10 @@ function animate() {
     if (birdTimer < 0) { birdTimer = 2 + Math.random() * 7; if (sunDir.y > 0.1 && player.pos.y < 120) bird(); }
   } else if (!started) {
     // cinematic orbit behind the menu
-    const a = elapsed * 0.04, r = 140;
-    const x = spawn.x + Math.cos(a) * r, z = spawn.z + Math.sin(a) * r;
-    camera.position.set(x, Math.max(getHeight(x, z), WATER) + 45, z);
-    camera.lookAt(spawn.x, spawn.y + 10, spawn.z);
+    const a = elapsed * 0.035, r = city.half + 90;
+    const x = city.x + Math.cos(a) * r, z = city.z + Math.sin(a) * r;
+    camera.position.set(x, Math.max(getHeight(x, z), WATER, city.h) + 70, z);
+    camera.lookAt(city.x, city.h + 25, city.z);
   }
   updateSky();
   updateCrystals(dt, elapsed);
@@ -1020,14 +1138,18 @@ function animate() {
 (async function boot() {
   await tick();
   setLoad(0.02);
+  city = planCity(baseHeight, SIZE, rand);
   const { colors } = await buildTerrain();
   findSpawn();
+  cityFx = buildCity(city, scene, renderer, rand);
   setLoad(0.45); await tick();
   buildWater();
   buildGrass();
   setLoad(0.55); await tick();
   await buildVegetation();
   buildCrystals();
+  vehicles = new Vehicles({ scene, city, getGround, getHeight, water: WATER, rand, traffic: Q().traffic, parked: Q().parked, isBlocked });
+  vehicles.onCrash = (v) => noiseBurst(0.35, 180, 0.6, Math.min(1.2, v / 15));
   setLoad(0.9); await tick();
   buildMinimap(colors);
   const sh = sun.shadow;
@@ -1039,6 +1161,6 @@ function animate() {
   updateSky(true);
   setLoad(1);
   $('loading').classList.add('hidden'); $('menuBody').classList.remove('hidden');
-  window.__game = { player, crystals, getHeight, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
+  window.__game = { player, crystals, getHeight, getGround, vehicles, city, toggleCar, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
   animate();
 })();
