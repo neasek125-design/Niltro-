@@ -16,7 +16,8 @@ const QUALITY = {
   low:    { label: 'נמוך',      seg: 256, grass: 25000,  grassR: 32, trees: 2800, rocks: 700,  shadow: 1024, water: 256,  bloomScale: 0.5 },
 };
 const params = new URLSearchParams(location.search);
-let qualityKey = params.get('q') && QUALITY[params.get('q')] ? params.get('q') : 'high';
+const coarse = matchMedia('(pointer: coarse)').matches;
+let qualityKey = params.get('q') && QUALITY[params.get('q')] ? params.get('q') : coarse ? 'low' : 'high';
 const Q = () => QUALITY[qualityKey];
 
 const SIZE = 1800;           // world size in meters

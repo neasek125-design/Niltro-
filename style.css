@@ -18,7 +18,7 @@ html, body {
 .overlay {
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at center, rgba(5,10,15,0.25), rgba(5,10,15,0.75));
-  padding: 16px; z-index: 20;
+  padding: 16px; z-index: 20; overflow-y: auto;
 }
 .card {
   width: min(560px, 100%); padding: 28px; border-radius: 18px;
@@ -102,4 +102,11 @@ kbd {
   #minimap { width: 120px; height: 120px; top: 70px; bottom: auto; left: 16px; }
   #stats { display: none; }
   .pill { padding: 6px 12px; font-size: 13px; }
+}
+
+.touch-help { display: none; margin-top: 16px; font-size: 14px; color: var(--muted); line-height: 1.6; }
+@media (pointer: coarse) {
+  .keys { display: none; }
+  .touch-help { display: block; }
+  .card { padding: 20px; }
 }
