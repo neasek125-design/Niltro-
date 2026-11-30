@@ -175,10 +175,46 @@ export class Vehicles {
     s.tailMat.emissiveIntensity = 0.6 + night * 3;
     for (const car of this.cars) {
       const u = car.userData;
-      if (car === this.driven) this.drive(car, dt, input, night);
-      else if (u.ai) this.ai(car, dt, playerPos);
+      if (u.fling) this.flingStep(car, dt);
+      else if (car === this.driven) this.drive(car, dt, input, night);
+      else if (u.ai) { if (this.frozen) u.speed = 0; else this.ai(car, dt, playerPos); }
       // wheels
       for (const w of u.wheels) w.spin.rotation.z -= (u.speed * dt) / 0.37;
+    }
+  }
+
+  // thrown by a shockwave: fly, spin, land
+  fling(center, radius, force) {
+    let n = 0;
+    for (const car of this.cars) {
+      if (car === this.driven) continue;
+      const dx = car.position.x - center.x, dz = car.position.z - center.z, d = Math.hypot(dx, dz);
+      if (d > radius) continue;
+      const k = (1 - d / radius) * force + force * 0.3;
+      car.userData.fling = {
+        v: new THREE.Vector3((dx / (d || 1)) * k, k * 0.7 + 6, (dz / (d || 1)) * k),
+        spin: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 8),
+      };
+      car.userData.speed = 0; n++;
+    }
+    return n;
+  }
+  flingStep(car, dt) {
+    const f = car.userData.fling;
+    f.v.y -= 22 * dt;
+    let nx = car.position.x + f.v.x * dt, nz = car.position.z + f.v.z * dt;
+    if (this.isBlocked(nx, nz, 1.2)) { f.v.x *= -0.4; f.v.z *= -0.4; nx = car.position.x; nz = car.position.z; }
+    car.position.set(nx, car.position.y + f.v.y * dt, nz);
+    car.rotation.x += f.spin.x * dt; car.rotation.y += f.spin.y * dt; car.rotation.z += f.spin.z * dt;
+    const g = this.getGround(car.position.x, car.position.z);
+    if (car.position.y <= g && f.v.y < 0) {
+      car.position.y = g;
+      if (f.v.y < -6) { f.v.y *= -0.3; f.v.x *= 0.5; f.v.z *= 0.5; f.spin.multiplyScalar(0.4); return; }
+      car.userData.fling = null;
+      car.userData.heading = -car.rotation.y;
+      car.rotation.set(0, car.rotation.y, 0);
+      car.userData.path = [];
+      if (car.userData.ai) this.nextSegment(car);
     }
   }
 

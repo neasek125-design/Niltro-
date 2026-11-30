@@ -37,7 +37,15 @@ const Q = () => QUALITY[qualityKey];
 
 const SIZE = 1800;           // world size in meters
 const WATER = 0;             // sea level
-const CRYSTALS = 10;
+const STONES = [
+  { name: 'אבן החלל',    emoji: '🔵', color: 0x2f7bff, beam: [0.2, 0.45, 1.0],  desc: 'טלפורט 80 מטר קדימה',          cd: 3 },
+  { name: 'אבן העוצמה',  emoji: '🟣', color: 0xa040ff, beam: [0.65, 0.25, 1.0], desc: 'גל הדף שמעיף את הרכבים',       cd: 6 },
+  { name: 'אבן המציאות', emoji: '🔴', color: 0xff2a3a, beam: [1.0, 0.15, 0.2],  desc: 'הופכת יום ללילה ולהפך',        cd: 4 },
+  { name: 'אבן הזמן',    emoji: '🟢', color: 0x22ff77, beam: [0.15, 1.0, 0.45], desc: 'הילוך איטי לכל העולם',         cd: 20, dur: 8 },
+  { name: 'אבן התודעה',  emoji: '🟡', color: 0xffd21a, beam: [1.0, 0.85, 0.1],  desc: 'מקפיאה את כל התנועה בעיר',     cd: 20, dur: 10 },
+  { name: 'אבן הנשמה',   emoji: '🟠', color: 0xff7a1a, beam: [1.0, 0.5, 0.1],   desc: 'קפיצת על ורחיפה',              cd: 20, dur: 15 },
+];
+const CRYSTALS = STONES.length;
 const EYE = 1.7;
 const SEED = params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random() * 1e9);
 
@@ -649,18 +657,17 @@ async function buildVegetation() {
 }
 
 // ---------------------------------------------------------------- crystals
-const crystals = [];
+const crystals = [], beamMats = [];
 const beamMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
-  uniforms: { uTime: { value: 0 }, uNight: { value: 0 } },
+  uniforms: { uTime: { value: 0 }, uNight: { value: 0 }, uColor: { value: new THREE.Vector3(0.25, 0.9, 1.0) } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader: `uniform float uTime; uniform float uNight; varying vec2 vUv;
+  fragmentShader: `uniform float uTime; uniform float uNight; uniform vec3 uColor; varying vec2 vUv;
     void main(){ float a = (1.0 - vUv.y) * (0.5 + 0.5*sin(vUv.y*40.0 - uTime*3.0)*0.3 + 0.35);
-      gl_FragColor = vec4(vec3(0.25,0.9,1.0) * a * mix(0.35, 0.9, uNight), 1.0); }`,
+      gl_FragColor = vec4(uColor * a * mix(0.35, 0.9, uNight), 1.0); }`,
 });
 function buildCrystals() {
-  const geo = new THREE.OctahedronGeometry(0.7, 0); geo.scale(1, 2.1, 1);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x9ff8ff, emissive: 0x29d8ff, emissiveIntensity: 9, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 });
+  const geo = new THREE.OctahedronGeometry(0.7, 0); geo.scale(1, 1.6, 1);
   const beamGeo = new THREE.CylinderGeometry(0.6, 0.6, 260, 12, 1, true); beamGeo.translate(0, 130, 0);
   const placed = [];
   let tries = 0;
@@ -673,7 +680,10 @@ function buildCrystals() {
     if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < 160 - tries / 400)) continue;
     placed.push([x, z, getGround(x, z)]);
   }
-  for (const [x, z, h] of placed) {
+  placed.forEach(([x, z, h], idx) => {
+    const st = STONES[idx];
+    const mat = new THREE.MeshPhysicalMaterial({ color: st.color, emissive: st.color, emissiveIntensity: 7, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.93 });
+    const bm = beamMat.clone(); bm.uniforms.uColor.value.set(...st.beam); beamMats.push(bm);
     const g = new THREE.Group();
     const core = new THREE.Mesh(geo, mat); core.castShadow = true; g.add(core);
     for (let i = 0; i < 4; i++) {
@@ -681,12 +691,12 @@ function buildCrystals() {
       sh.scale.setScalar(0.35 + rand() * 0.2); sh.position.set(Math.cos(a) * 0.9, -1.0, Math.sin(a) * 0.9); sh.rotation.z = Math.cos(a) * 0.5; sh.rotation.x = Math.sin(a) * 0.5;
       g.add(sh);
     }
-    const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.y = -1.5; g.add(beam);
-    const light = new THREE.PointLight(0x4fe6ff, 0, 30, 2); light.position.y = 0.5; g.add(light);
+    const beam = new THREE.Mesh(beamGeo, bm); beam.position.y = -1.5; g.add(beam);
+    const light = new THREE.PointLight(st.color, 0, 30, 2); light.position.y = 0.5; g.add(light);
     g.position.set(x, h + 1.8, z);
-    g.userData = { base: h + 1.8, light, core, collected: false, phase: rand() * 6 };
+    g.userData = { base: h + 1.8, light, core, collected: false, phase: rand() * 6, stone: idx };
     scene.add(g); crystals.push(g);
-  }
+  });
   $('crystalTotal').textContent = crystals.length;
 }
 
@@ -740,7 +750,7 @@ function updateSky(force = false) {
   scene.fog.color.copy(FOG_NIGHT).lerp(FOG_DAY, day).lerp(FOG_SET, golden * day * 0.55);
   stars.material.opacity = 1 - smooth(-0.15, 0.05, sunDir.y);
   cloudMat.uniforms.uSunDir.value.copy(sunDir); cloudMat.uniforms.uSunCol.value.copy(sunCol); cloudMat.uniforms.uDay.value = day;
-  beamMat.uniforms.uNight.value = 1 - day;
+  for (const bm of beamMats) bm.uniforms.uNight.value = 1 - day;
   nightF = 1 - day;
   if (cityFx) cityFx.setNight(nightF);
   skyU.uNight.value = 1 - smooth(-0.2, 0.02, sunDir.y);
@@ -792,6 +802,7 @@ addEventListener('keydown', (e) => {
   if (!running) return;
   if (e.code === 'KeyE') toggleCar();
   if (e.code === 'KeyV') thirdPerson = !thirdPerson;
+  if (/^Digit[1-6]$/.test(e.code)) usePower(Number(e.code[5]) - 1);
   if (e.code === 'KeyF' && !vehicles?.driven) { player.fly = !player.fly; player.vel.set(0, 0, 0); $('modeTag').textContent = player.fly ? '✈ מצב תעופה' : ''; }
   if (e.code === 'KeyM') { bigMap = !bigMap; $('minimap').classList.toggle('big', bigMap); }
   if (e.code === 'Space') e.preventDefault();
@@ -964,7 +975,8 @@ function updatePlayer(dt) {
       if (p.y <= g) { p.y = g; if (player.vel.y < -2) footstep(0.6); player.vel.y = 0; player.onGround = true; }
       else if (p.y > g + 0.3) player.onGround = false;
       if (player.onGround && p.y < g + 0.3 && player.vel.y <= 0) p.y = g;
-      if ((keys.Space || touch.jump) && player.onGround) { player.vel.y = 8.5; player.onGround = false; }
+      if ((keys.Space || touch.jump) && player.onGround) { player.vel.y = powerT[5] > 0 ? 26 : 8.5; player.onGround = false; }
+      if (powerT[5] > 0 && !player.onGround && (keys.Space || touch.held) && player.vel.y < -3) player.vel.y = -3; // glide
       if (ground < WATER - 1.3 && p.y < WATER - 1.2) player.swim = true;
     }
     touch.jump = false;
@@ -1142,8 +1154,10 @@ function updateCrystals(dt, t) {
       if (Math.hypot(dx, dz) < 2.6 && Math.abs(dy) < 4) {
         u.collected = true; u.light.intensity = 0; collected++;
         $('crystalCount').textContent = collected; chime();
-        if (collected >= crystals.length) win();
-        else toast(`💎 נמצא קריסטל! (${collected}/${crystals.length})`);
+        const st = STONES[u.stone];
+        owned[u.stone] = true; flash(st.color); renderStones();
+        if (collected >= crystals.length) { legendary = true; renderStones(); win(); }
+        else toast(`${st.emoji} ${st.name}! ${st.desc} · ${isTouch ? 'הקש על האבן למטה' : 'מקש ' + (u.stone + 1)}`, 4000);
       }
     }
   }
@@ -1166,7 +1180,7 @@ function resume() {
   if (!started) {
     started = true; startTime = performance.now();
     player.pos.copy(spawn); player.yaw = spawnYaw ?? Math.atan2(spawn.x, spawn.z);
-    setTimeout(() => toast(isTouch ? 'מצא את 10 הקריסטלים! גש לרכב ולחץ 🚗 כדי לנהוג' : 'מצא את 10 הקריסטלים! גש לרכב ולחץ E כדי לנהוג', 5000), 600);
+    setTimeout(() => toast('מצא את 6 אבני הכוח! לכל אבן יש כוח משלה. עקוב אחרי קרני האור הצבעוניות', 5000), 600);
   }
   running = true;
 }
@@ -1174,7 +1188,7 @@ function win() {
   winTime = (performance.now() - startTime) / 1000;
   running = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  $('winStats').textContent = `זמן: ${Math.floor(winTime / 60)}:${String(Math.floor(winTime % 60)).padStart(2, '0')}`;
+  $('winStats').textContent = `כל 6 האבנים שלך! מעכשיו אתה במצב אגדי: זוהר זהב וכוחות פי 2 מהר יותר. זמן: ${Math.floor(winTime / 60)}:${String(Math.floor(winTime % 60)).padStart(2, '0')}`;
   $('win').classList.remove('hidden'); $('hud').classList.add('hidden');
 }
 $('againBtn').onclick = () => { location.search = `?device=${device}&q=${qualityKey}&seed=${Math.floor(Math.random() * 1e9)}`; };
@@ -1190,6 +1204,94 @@ function initQualityButtons() { document.querySelectorAll('#quality button').for
   };
 }); }
 
+// ---------------------------------------------------------------- stone powers
+const owned = STONES.map(() => false), cooldown = STONES.map(() => 0), powerT = STONES.map(() => 0);
+let legendary = false, worldScale = 1, worldTime = 0, aura = null;
+const effects = [];
+function renderStones() {
+  const bar = $('stones');
+  if (!bar.children.length) {
+    STONES.forEach((st, i) => {
+      const b = document.createElement('button');
+      b.className = 'stone'; b.dataset.i = i; b.title = `${st.name}: ${st.desc}`;
+      b.style.setProperty('--c', '#' + st.color.toString(16).padStart(6, '0'));
+      b.innerHTML = `<span class="gem"></span><span class="k">${i + 1}</span><span class="cd"></span>`;
+      const fire = (e) => { e.preventDefault(); usePower(i); };
+      b.addEventListener('touchstart', fire, { passive: false }); b.addEventListener('click', fire);
+      bar.appendChild(b);
+    });
+  }
+  [...bar.children].forEach((b, i) => { b.classList.toggle('owned', owned[i]); });
+  bar.classList.toggle('legend', legendary);
+  if (legendary && character && !aura) {
+    aura = new THREE.PointLight(0xffc640, 6, 9, 2); aura.position.y = 1.2; character.root.add(aura);
+  }
+}
+function flash(color) {
+  const f = $('flash'); f.style.background = '#' + new THREE.Color(color).getHexString();
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
+function whoosh(freq = 300) {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+  o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 4, t + 0.35);
+  g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  o.connect(g).connect(master); o.start(t); o.stop(t + 0.55);
+}
+function usePower(i) {
+  if (!running || !owned[i] || cooldown[i] > 0) return;
+  const st = STONES[i];
+  cooldown[i] = st.cd * (legendary ? 0.5 : 1);
+  if (st.dur) powerT[i] = st.dur;
+  flash(st.color);
+  const driven = vehicles?.driven;
+  const here = driven ? driven.position : player.pos;
+  if (i === 0) { // teleport
+    const h = driven ? driven.userData.heading : null;
+    const fx = driven ? Math.cos(h) : -Math.sin(player.yaw), fz = driven ? Math.sin(h) : -Math.cos(player.yaw);
+    for (let d = 80; d > 5; d -= 5) {
+      const x = here.x + fx * d, z = here.z + fz * d;
+      if (Math.abs(x) > SIZE * 0.47 || Math.abs(z) > SIZE * 0.47 || getHeight(x, z) < WATER - 1 || isBlocked(x, z, driven ? 1.5 : 0.5)) continue;
+      here.set(x, getGround(x, z), z);
+      if (!driven) player.vel.set(0, 0, 0);
+      break;
+    }
+    whoosh(220);
+  } else if (i === 1) { // shockwave
+    const n = vehicles ? vehicles.fling(here, 28, 22) : 0;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 64), new THREE.MeshBasicMaterial({ color: st.color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(here.x, here.y + 0.6, here.z); scene.add(ring);
+    effects.push({ mesh: ring, t: 0, life: 0.7, grow: 30 });
+    noiseBurst(0.6, 90, 0.4, 1.4);
+    if (n) toast(`💥 ${n} רכבים עפו!`, 1500);
+  } else if (i === 2) { // day <-> night
+    timeOfDay = sunDir.y > 0 ? 22.5 : 9.5; updateSky(true); whoosh(500);
+  } else if (i === 3) { whoosh(120); toast('🟢 הזמן מאט…', 1500); }
+  else if (i === 4) { if (vehicles) vehicles.frozen = true; whoosh(700); toast('🟡 כל התנועה קפאה', 1500); }
+  else if (i === 5) { whoosh(400); toast('🟠 קפיצת על! החזק קפיצה כדי לרחף', 2000); }
+}
+function updatePowers(dt) {
+  for (let i = 0; i < STONES.length; i++) {
+    cooldown[i] = Math.max(0, cooldown[i] - dt);
+    if (powerT[i] > 0) { powerT[i] -= dt; if (powerT[i] <= 0 && i === 4 && vehicles) vehicles.frozen = false; }
+  }
+  worldScale = powerT[3] > 0 ? 0.15 : 1;
+  renderer.domElement.style.filter = powerT[3] > 0 ? 'saturate(0.55) hue-rotate(25deg) contrast(1.08)' : '';
+  const bar = $('stones');
+  [...bar.children].forEach((b, i) => {
+    const full = STONES[i].cd * (legendary ? 0.5 : 1);
+    b.style.setProperty('--p', owned[i] && cooldown[i] > 0 ? (cooldown[i] / full).toFixed(3) : 0);
+    b.classList.toggle('active', powerT[i] > 0);
+  });
+  for (let k = effects.length - 1; k >= 0; k--) {
+    const e = effects[k]; e.t += dt;
+    const f = e.t / e.life;
+    e.mesh.scale.setScalar(1 + f * e.grow); e.mesh.material.opacity = 1 - f;
+    if (f >= 1) { scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); effects.splice(k, 1); }
+  }
+  if (aura) aura.intensity = 5 + Math.sin(performance.now() * 0.006) * 2;
+}
+
 // ---------------------------------------------------------------- main loop
 const clock = new THREE.Clock();
 let elapsed = 0, birdTimer = 3;
@@ -1198,7 +1300,8 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
-  if (vehicles) vehicles.update(dt, { night: nightF, playerPos: vehicles.driven ? null : player.pos, input: running ? carInput() : { throttle: 0, steer: 0 } });
+  worldTime += dt * worldScale;
+  if (vehicles) vehicles.update(dt * worldScale, { night: nightF, playerPos: vehicles.driven ? null : player.pos, input: running ? carInput() : { throttle: 0, steer: 0 } });
   if (running) {
     if (vehicles?.driven) { updateDriving(dt); if (character) character.root.visible = false; } else updatePlayer(dt);
     timeWarp = keys.KeyT ? 60 : 1;
@@ -1206,8 +1309,9 @@ function animate() {
     $('carBtn').classList.toggle('hidden', !(isTouch && (near || vehicles?.driven)));
     $('carBtn').textContent = vehicles?.driven ? 'יציאה' : '🚗';
     if (!player.fly) $('modeTag').textContent = near && !isTouch ? 'E · כניסה לרכב' : '';
-    timeOfDay = (timeOfDay + (dt * timeWarp * 24) / 900) % 24; // full day = 15 minutes
+    timeOfDay = (timeOfDay + (dt * worldScale * timeWarp * 24) / 900) % 24; // full day = 15 minutes
     updateHUD(dt);
+    updatePowers(dt);
     if (windGain) windGain.gain.value = lerp(windGain.gain.value, 0.1 + smooth(20, 200, player.pos.y) * 0.35, dt);
     birdTimer -= dt;
     if (birdTimer < 0) { birdTimer = 2 + Math.random() * 7; if (sunDir.y > 0.1 && player.pos.y < 120) bird(); }
@@ -1219,21 +1323,21 @@ function animate() {
     camera.lookAt(city.x, city.h + 25, city.z);
   }
   updateSky();
-  updateCrystals(dt, elapsed);
+  updateCrystals(dt * worldScale, worldTime);
   // shadow camera follows the viewer, snapped to texels to avoid shimmering
   const d = sun.userData.dir || sunDir, ext = 90;
   const texel = (ext * 2) / Q().shadow;
   shadowSnap.set(Math.round(camera.position.x / texel) * texel, Math.round(camera.position.y / texel) * texel, Math.round(camera.position.z / texel) * texel);
   sun.target.position.copy(shadowSnap);
   sun.position.copy(shadowSnap).addScaledVector(d, 400);
-  grassMat.uniforms.uTime.value = elapsed;
+  grassMat.uniforms.uTime.value = worldTime;
   grassMat.uniforms.uCam.value.copy(camera.position);
   grassMat.uniforms.uFogDen.value = scene.fog.density;
-  water.material.uniforms.time.value = elapsed * 0.6;
-  cloudMat.uniforms.uTime.value = elapsed; cloudMat.uniforms.uCam.value.copy(camera.position);
+  water.material.uniforms.time.value = worldTime * 0.6;
+  cloudMat.uniforms.uTime.value = worldTime; cloudMat.uniforms.uCam.value.copy(camera.position);
   clouds.position.x = camera.position.x; clouds.position.z = camera.position.z;
   stars.position.copy(camera.position);
-  beamMat.uniforms.uTime.value = elapsed;
+  for (const bm of beamMats) bm.uniforms.uTime.value = worldTime;
   composer.render();
 }
 
@@ -1267,6 +1371,7 @@ function chooseDevice() {
   await buildVegetation();
   buildCrystals();
   character = makeCharacter(await loadFace(), rand);
+  renderStones();
   character.root.visible = false;
   scene.add(character.root);
   vehicles = new Vehicles({ scene, city, getGround, getHeight, water: WATER, rand, traffic: Q().traffic, parked: Q().parked, isBlocked });
@@ -1282,6 +1387,6 @@ function chooseDevice() {
   updateSky(true);
   setLoad(1);
   $('loading').classList.add('hidden'); $('menuBody').classList.remove('hidden');
-  window.__game = { player, crystals, getHeight, getGround, vehicles, city, toggleCar, camera, character, freeze: () => { running = false; }, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
+  window.__game = { owned, usePower, STONES, renderStones, player, crystals, getHeight, getGround, vehicles, city, toggleCar, camera, character, freeze: () => { running = false; }, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
   animate();
 })();

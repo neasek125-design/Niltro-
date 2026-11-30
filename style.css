@@ -122,3 +122,22 @@ body.mobile #minimap.big { width: min(80vh, calc(100vw - 32px)); height: min(80v
 body.mobile #stats { display: none; }
 body.mobile h1 { font-size: 26px; }
 #viewBtn { position: absolute; top: 70px; right: 16px; width: 48px; height: 48px; border-radius: 50%; font-size: 20px; pointer-events: auto; }
+
+/* power stones bar */
+#stones { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; direction: ltr; pointer-events: auto; padding: 6px 10px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); }
+#stones.legend { border-color: #ffc640; box-shadow: 0 0 18px rgba(255,198,64,0.55); }
+.stone { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 12px; display: grid; place-items: center; overflow: hidden; opacity: 0.45; }
+.stone.owned { opacity: 1; border-color: var(--c); }
+.stone.active { box-shadow: 0 0 14px var(--c), inset 0 0 10px var(--c); }
+.stone .gem { width: 18px; height: 24px; clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%); background: rgba(255,255,255,0.18); }
+.stone.owned .gem { background: linear-gradient(160deg, #fff 0%, var(--c) 45%, #000 140%); filter: drop-shadow(0 0 6px var(--c)); }
+.stone .k { position: absolute; top: 2px; left: 5px; font-size: 10px; color: var(--muted); }
+.stone .cd { position: absolute; inset: 0; background: conic-gradient(rgba(0,0,0,0.65) calc(var(--p, 0) * 360deg), transparent 0); pointer-events: none; }
+body.mobile .stone .k { display: none; }
+body.mobile #stones { bottom: 10px; gap: 5px; padding: 5px 7px; }
+body.mobile .stone { width: 38px; height: 38px; }
+#flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+#flash.go { animation: flash .6s ease-out; }
+@keyframes flash { 0% { opacity: .55; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #flash.go { animation: none; } }
+@media (orientation: portrait) { body.mobile #stones { bottom: 176px; } }
