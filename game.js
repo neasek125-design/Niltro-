@@ -10,6 +10,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { planCity, cityBlend, inCity, lotLift, hitBuilding, pushOutOfBuildings, buildCity, drawCityOnMap } from './city.js';
 import { Vehicles } from './vehicles.js';
 import { loadTextures } from './textures.js';
+import { loadFace, makeCharacter } from './character.js';
+let character = null, thirdPerson = true;
 let TEX = {};
 
 // ---------------------------------------------------------------- settings
@@ -789,6 +791,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (!running) return;
   if (e.code === 'KeyE') toggleCar();
+  if (e.code === 'KeyV') thirdPerson = !thirdPerson;
   if (e.code === 'KeyF' && !vehicles?.driven) { player.fly = !player.fly; player.vel.set(0, 0, 0); $('modeTag').textContent = player.fly ? '✈ מצב תעופה' : ''; }
   if (e.code === 'KeyM') { bigMap = !bigMap; $('minimap').classList.toggle('big', bigMap); }
   if (e.code === 'Space') e.preventDefault();
@@ -831,6 +834,7 @@ function setupTouch() {
   $('jumpBtn').addEventListener('touchstart', (e) => { touch.jump = true; touch.held = true; e.preventDefault(); }, { passive: false });
   $('jumpBtn').addEventListener('touchend', () => { touch.held = false; });
   $('carBtn').addEventListener('touchstart', (e) => { toggleCar(); e.preventDefault(); }, { passive: false });
+  $('viewBtn').addEventListener('touchstart', (e) => { thirdPerson = !thirdPerson; e.preventDefault(); }, { passive: false });
 }
 
 function collide(p) {
@@ -973,8 +977,37 @@ function updatePlayer(dt) {
   }
   const lim = SIZE * 0.49;
   p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
-  const bob = player.fly ? 0 : Math.sin(player.bob * 2) * 0.045;
-  camera.position.set(p.x, p.y + EYE + bob, p.z);
+  placeCamera(dt);
+}
+
+// first person, or third person behind the character (over the shoulder)
+const camLook = new THREE.Vector3(), camRight = new THREE.Vector3();
+function placeCamera(dt) {
+  const p = player.pos;
+  const tp = thirdPerson && !player.fly && character;
+  if (character) {
+    character.root.visible = !!tp;
+    character.root.position.copy(p);
+    character.root.rotation.y = player.yaw;
+    character.update(dt, Math.hypot(player.vel.x, player.vel.z), player.onGround, player.swim);
+  }
+  $('crosshair').classList.toggle('hidden', !!tp);
+  if (!tp) {
+    const bob = player.fly ? 0 : Math.sin(player.bob * 2) * 0.045;
+    camera.position.set(p.x, p.y + EYE + bob, p.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+    return;
+  }
+  const cp = Math.cos(player.pitch);
+  camLook.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
+  camRight.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  let dist = 3.4;
+  const tx = p.x + camRight.x * 0.5, ty = p.y + 1.65, tz = p.z + camRight.z * 0.5;
+  // pull the camera in when a wall or tree is behind the player
+  while (dist > 0.8 && isBlocked(tx - camLook.x * dist, tz - camLook.z * dist, 0.25)) dist -= 0.2;
+  let cx = tx - camLook.x * dist, cy = ty - camLook.y * dist, cz = tz - camLook.z * dist;
+  cy = Math.max(cy, getGround(cx, cz) + 0.3);
+  camera.position.set(cx, cy, cz);
   camera.rotation.set(player.pitch, player.yaw, 0);
 }
 
@@ -1167,7 +1200,7 @@ function animate() {
   elapsed += dt;
   if (vehicles) vehicles.update(dt, { night: nightF, playerPos: vehicles.driven ? null : player.pos, input: running ? carInput() : { throttle: 0, steer: 0 } });
   if (running) {
-    if (vehicles?.driven) updateDriving(dt); else updatePlayer(dt);
+    if (vehicles?.driven) { updateDriving(dt); if (character) character.root.visible = false; } else updatePlayer(dt);
     timeWarp = keys.KeyT ? 60 : 1;
     const near = !vehicles?.driven && vehicles?.nearest(player.pos, 4.5);
     $('carBtn').classList.toggle('hidden', !(isTouch && (near || vehicles?.driven)));
@@ -1233,6 +1266,9 @@ function chooseDevice() {
   setLoad(0.55); await tick();
   await buildVegetation();
   buildCrystals();
+  character = makeCharacter(await loadFace(), rand);
+  character.root.visible = false;
+  scene.add(character.root);
   vehicles = new Vehicles({ scene, city, getGround, getHeight, water: WATER, rand, traffic: Q().traffic, parked: Q().parked, isBlocked });
   vehicles.onCrash = (v) => noiseBurst(0.35, 180, 0.6, Math.min(1.2, v / 15));
   setLoad(0.9); await tick();
@@ -1246,6 +1282,6 @@ function chooseDevice() {
   updateSky(true);
   setLoad(1);
   $('loading').classList.add('hidden'); $('menuBody').classList.remove('hidden');
-  window.__game = { player, crystals, getHeight, getGround, vehicles, city, toggleCar, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
+  window.__game = { player, crystals, getHeight, getGround, vehicles, city, toggleCar, camera, character, freeze: () => { running = false; }, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
   animate();
 })();
