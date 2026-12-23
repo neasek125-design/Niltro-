@@ -36,7 +36,7 @@ export function Anatomy() {
       const rows = Array.from(list.current.children) as HTMLElement[], ls = Array.from(svg.current.children) as SVGElement[], rtl = document.documentElement.dir === "rtl";
       rows.forEach((r, i) => {
         const a = live.anchors[ORDER[i]]; if (!a) return;
-        const b = (r.firstElementChild as HTMLElement).getBoundingClientRect(), x = rtl ? b.left - 10 : b.right + 10, y = b.y + b.height / 2, half = pose.s * innerWidth * 0.36, ex = rtl ? a.x + half * 0.8 : a.x - half;
+        const b = (r.firstElementChild as HTMLElement).getBoundingClientRect(), x = rtl ? b.left - 10 : b.right + 10, y = b.y + b.height / 2, half = pose.s * innerWidth * 0.36, ex = rtl ? a.x + half * (ORDER[i] === "counter" ? 0.12 : 0.8) : a.x - half;
         const on = !live.focus || live.focus === ORDER[i];
         ls[i].setAttribute("d", `M${x} ${y}H${x + (rtl ? -1 : 1) * 26}L${ex} ${a.y}`);
         ls[i].style.opacity = on ? "0.85" : "0.12";

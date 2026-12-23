@@ -53,6 +53,7 @@ html[lang="he"] .d-s, html[lang="he"] .d-m { font-stretch: 72%; }
 .ghosted { color: color-mix(in srgb, var(--world) 80%, var(--big)); }
 .tint { color: color-mix(in srgb, var(--world) 50%, #fff); }
 html[lang="he"] .d-m, html[lang="he"] .d-s { line-height: 1; }
+html[lang="he"] .lat.d { font-stretch: 52%; letter-spacing: -.012em; }
 .lat { font-family: "Anybody", "Arial Narrow", sans-serif !important; font-stretch: 52% ; letter-spacing: 0; direction: ltr; unicode-bidi: isolate; }
 .lead { font-size: clamp(18px, 1.55vw, 25px); line-height: 1.38; max-width: 34ch; }
 .num { font-variant-numeric: tabular-nums; }

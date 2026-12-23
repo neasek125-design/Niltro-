@@ -104,8 +104,8 @@ export function Hero() {
         </div></div>
       </div>
       <style>{`
-        .hero-word{font-size:min(42.6vw,92svh);font-weight:900;font-stretch:50%;letter-spacing:-.012em;line-height:.7;translate:0 calc(-50% - 2svh)}
-        @media(max-width:767px){.hero-word{font-size:min(62vw,36svh);line-height:.72;translate:0 calc(-50% - 13svh);justify-content:space-between}
+        html .lat.hero-word.hero-word{font-size:min(42.6vw,92svh);font-weight:900;font-stretch:50%;letter-spacing:-.012em;line-height:.7;translate:0 calc(-50% - 2svh)}
+        @media(max-width:767px){html .lat.hero-word.hero-word{font-size:min(66vw,36svh);line-height:.72;translate:0 calc(-50% - 13svh);justify-content:space-between}
           .hero-l{flex:none}.hero-l:nth-child(-n+3){width:33%;font-stretch:73%}.hero-l:nth-child(n+4){width:25%;font-size:.94em}.hero-l{text-align:center}}
       `}</style>
     </section>

@@ -19,7 +19,7 @@ export function Spin({ p, className, eager, hint }: { p: Product; className?: st
     const tickr = () => {
       const q = s.current; if (!q.on) { q.f += q.v; q.v *= 0.94; if (Math.abs(q.v) < 0.004) q.v = 0; }
       const i = ((Math.round(q.f) % 16) + 16) % 16;
-      strip.current!.style.backgroundPosition = `${(i % 4) * 33.3333}% ${Math.floor(i / 4) * 33.3333}%`;
+      if (strip.current) strip.current.style.backgroundPosition = `${(i % 4) * 33.3333}% ${Math.floor(i / 4) * 33.3333}%`;
     };
     gsap.ticker.add(tickr); return () => gsap.ticker.remove(tickr);
   }, [ok]);

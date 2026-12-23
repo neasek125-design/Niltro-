@@ -92,7 +92,7 @@ export function ProductView({ slug }: { slug: string }) {
   return (
     <>
       <section ref={top} className="act min-h-[100svh] overflow-clip" aria-labelledby="pn">
-        <div aria-hidden="true" className="lat d big absolute top-[calc(66px+var(--sat))] md:top-[13svh] inset-x-0 md:end-[38%] text-center whitespace-nowrap pointer-events-none max-md:!text-[length:var(--nm)]" style={{ "--nm": `${{ interval: 33, idle: 60, apogee: 37, scree: 45 }[p.shoe]}vw`, fontSize: `min(${{ interval: 22, idle: 44, apogee: 25, scree: 30 }[p.shoe]}vw, 88svh)`, fontWeight: 900, lineHeight: 0.8 } as React.CSSProperties}>{s.name}</div>
+        <div aria-hidden="true" className="lat d big absolute top-[calc(66px+var(--sat))] md:top-[13svh] inset-x-0 ltr:md:right-[38%] rtl:md:left-[38%] text-center whitespace-nowrap pointer-events-none max-md:!text-[length:var(--nm)]" style={{ "--nm": `${{ interval: 33, idle: 60, apogee: 37, scree: 45 }[p.shoe]}vw`, fontSize: `min(${{ interval: 22, idle: 44, apogee: 25, scree: 30 }[p.shoe]}vw, 88svh)`, fontWeight: 900, lineHeight: 0.8 } as React.CSSProperties}>{s.name}</div>
         <DragPad className="absolute z-20 inset-x-0 top-16 h-[43svh] md:top-20 md:h-[calc(100svh-150px)] md:end-auto md:start-0 md:w-[64%]" />
         <div className="front wrap md:h-[100svh] md:min-h-[640px] md:w-[37%] md:ms-auto md:flex md:flex-col md:justify-center pt-[calc(51svh+118px)] md:pt-[70px] pb-10 grid gap-6 md:gap-[2.6svh] pointer-events-none [&>*]:pointer-events-auto">
           <div>
