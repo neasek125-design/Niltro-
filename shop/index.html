@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Niltro משקפי שמש</title>
+<meta name="claude:search" content="An interactive 3D sunglasses store in Hebrew. Scrolling puts the glasses on and starts a motorcycle ride toward a giant sun, then takes the pair apart, lets you pick frame and lens colours, and fills a shopping bag. Dark, cinematic product site.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="shop.css">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header>
+  <a class="logo" href="#top" dir="ltr">niltro</a>
+  <nav aria-label="ראשי">
+    <a href="#ride">הרכיבה</a><a href="#studio">הסטודיו</a><a href="#all">כל הדגמים</a>
+  </nav>
+  <button id="bagBtn" type="button">הסל <b id="bagN">0</b></button>
+</header>
+
+<main id="top">
+  <section id="hero">
+    <div class="lead">
+      <h1>תורך.</h1>
+      <p id="heroHe"></p>
+      <a class="go" href="#ride">לגלול ולרכוב <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="dock">
+      <div class="now"><strong id="heroName" dir="ltr"></strong><span id="heroPrice"></span></div>
+      <div id="picker" role="group" aria-label="בחירת דגם"></div>
+      <a class="more" href="#studio">להתאים צבעים</a>
+    </div>
+  </section>
+
+  <section id="ride">
+    <div class="pin" id="caps">
+      <p class="cap"><b>מרכיבים.</b> העולם מקבל את הצבע של העדשה.</p>
+      <p class="cap"><b>השמש מולך.</b> העיניים נשארות על הכביש.</p>
+      <p class="cap"><b>נשארים במקום.</b> גם כשהכביש נשכב לתוך הפנייה.</p>
+    </div>
+  </section>
+
+  <section id="parts">
+    <div class="pin">
+      <h2>מה יש בפנים</h2>
+      <svg id="wires" aria-hidden="true"></svg>
+      <div class="tag" data-a="arm"><b>זרוע</b><span>מתעקלת מאחורי האוזן ונכנסת מתחת לקסדה</span></div>
+      <div class="tag" data-a="hinge"><b>ציר</b><span>שלוש טבעות ובורג אחד שאפשר להדק בבית</span></div>
+      <div class="tag" data-a="frame"><b>מסגרת</b><span id="tFrame"></span></div>
+      <div class="tag" data-a="lens"><b>עדשה</b><span id="tLens"></span></div>
+    </div>
+  </section>
+
+  <section id="studio">
+    <div id="stage" role="img" aria-label="דגם תלת־ממד, אפשר לגרור כדי לסובב"><span>לגרור כדי לסובב</span></div>
+    <div class="panel">
+      <h2 id="sName" dir="ltr"></h2>
+      <p id="sHe"></p>
+      <div id="sModels" class="models" role="group" aria-label="דגם"></div>
+      <fieldset><legend>מסגרת: <span id="fName"></span></legend><div id="fOpts" class="dots"></div></fieldset>
+      <fieldset><legend>עדשה: <span id="lName"></span></legend><div id="lOpts" class="dots"></div></fieldset>
+      <p class="spec" id="spec"></p>
+      <button id="add" class="buy" type="button"></button>
+    </div>
+  </section>
+
+  <section id="all">
+    <h2>כל הדגמים</h2>
+    <div id="grid"></div>
+  </section>
+</main>
+
+<footer>
+  <p class="logo" dir="ltr">niltro</p>
+  <nav aria-label="תחתון"><a href="#top">למעלה</a><a href="#studio">הסטודיו</a><a href="#all">כל הדגמים</a></nav>
+  <p>חנות הדגמה: הדגמים, המחירים והמידות הם לדוגמה, ואין חיבור לתשלום.</p>
+</footer>
+
+<dialog id="bag" aria-labelledby="bagT">
+  <div class="bagTop"><h2 id="bagT">הסל</h2><button id="bagX" type="button" aria-label="סגירה">✕</button></div>
+  <div id="items"></div>
+  <div id="sum"><span>סה״כ</span><strong id="total"></strong></div>
+  <button id="pay" class="buy" type="button">לתשלום</button>
+  <p id="payMsg" role="status"></p>
+</dialog>
+<p id="live" role="status"></p>
+<noscript>האתר צריך JavaScript כדי להציג את הדגמים.</noscript>
+<script type="module" src="shop.js"></script>
+</body>
+</html>
