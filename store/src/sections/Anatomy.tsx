@@ -32,8 +32,8 @@ export function Anatomy() {
   useEffect(() => {
     if (!open || !webgl) return;
     const f = () => {
-      if (portrait()) return;
-      const rows = Array.from(list.current!.children) as HTMLElement[], ls = Array.from(svg.current!.children) as SVGElement[], rtl = document.documentElement.dir === "rtl";
+      if (portrait() || !list.current || !svg.current) return;
+      const rows = Array.from(list.current.children) as HTMLElement[], ls = Array.from(svg.current.children) as SVGElement[], rtl = document.documentElement.dir === "rtl";
       rows.forEach((r, i) => {
         const a = live.anchors[ORDER[i]]; if (!a) return;
         const b = (r.firstElementChild as HTMLElement).getBoundingClientRect(), x = rtl ? b.left - 10 : b.right + 10, y = b.y + b.height / 2, half = pose.s * innerWidth * 0.36, ex = rtl ? a.x + half * 0.8 : a.x - half;

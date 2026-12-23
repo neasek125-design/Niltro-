@@ -81,20 +81,25 @@ function Rig({ lite }: { lite: boolean }) {
   }, [gl, scene]);
 
   useFrame((_, dtRaw) => {
-    const dt = Math.min(dtRaw, 0.05), k = live.snap ? 1 : 1 - Math.exp(-dt * live.k);
+    const dt = Math.min(dtRaw, 0.1), k = live.snap ? 1 : 1 - Math.exp(-dt * live.k);
     live.snap = false;
     for (const f of Object.keys(pose) as (keyof Pose)[]) cur[f] += (pose[f] - cur[f]) * k;
     // glued-to-page offset: when it is switched on or off, hand the difference to the spring instead of jumping
-    if (Math.abs(live.oy - oy.current) > 0.2) cur.y += oy.current - live.oy;
+    // (unless it had already left the screen, when it simply enters again with the next section)
+    if (Math.abs(live.oy - oy.current) > 0.2 && Math.abs(cur.y + oy.current) < 0.62) cur.y += oy.current - live.oy;
     oy.current = live.oy;
     explode.current = cur.explode;
     clock.current += dt;
 
     // hold-to-lift: a constant pull up while held, real free fall when released
     const H = live.hold;
-    if (H.on) { H.t += dt; H.v += (1 - H.h) * 5.2 * dt - H.v * 2.6 * dt; } else if (H.h > 0) H.v -= 7.4 * dt;
-    H.h += H.v * dt;
-    if (H.h <= 0) { if (H.v < -0.4) { H.impact = Math.min(1, -H.v / 2.6); H.v *= -0.22; } else H.v = 0; H.h = 0; }
+    // small fixed steps, so a slow device falls just as fast as a quick one
+    const n = Math.ceil(Math.min(dtRaw, 0.5) * 60), hd = Math.min(dtRaw, 0.5) / n;
+    for (let i = 0; i < n; i++) {
+      if (H.on) H.v += (1 - H.h) * 5.2 * hd - H.v * 2.6 * hd; else if (H.h > 0) H.v -= 7.4 * hd;
+      H.h += H.v * hd;
+      if (H.h <= 0) { if (H.v < -0.4) { H.impact = Math.min(1, -H.v / 2.6); H.v *= -0.22; } else H.v = 0; H.h = 0; }
+    }
     H.impact *= Math.exp(-dt * 5.5);
 
     // free spin with inertia

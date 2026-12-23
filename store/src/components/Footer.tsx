@@ -17,7 +17,7 @@ export function Footer() {
   const ref = useRef<HTMLElement>(null), word = useRef<HTMLDivElement>(null), floor = useRef<HTMLDivElement>(null), down = useRef(false);
 
   const place = () => {
-    const f = floor.current!.getBoundingClientRect(), m = portrait(), s = m ? 0.62 : 0.3;
+    if (!floor.current) return; const f = floor.current.getBoundingClientRect(), m = portrait(), s = m ? 0.62 : 0.3;
     // stand the shoe exactly on the floor line, whatever the scroll position
     const px = (s * innerWidth) / 3.05, y = f.top - 0.655 * px;
     setPose({ x: m ? 0.1 : 0.27, y: 0.5 - y / innerHeight, s });

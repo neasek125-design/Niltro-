@@ -14,15 +14,15 @@ function Walk({ text, className }: { text: string; className?: string }) {
   useEffect(() => {
     if (reduced()) return;
     const w = Array.from(ref.current!.children) as HTMLElement[];
-    const f = () => { const b = ref.current!.getBoundingClientRect(); if (b.top > innerHeight || b.bottom < 0) return; const p = clamp((innerHeight * 0.86 - b.top) / (b.height + innerHeight * 0.32)); w.forEach((x, i) => { const k = clamp(p * (w.length + 7) - i, 0, 7) / 7; x.style.opacity = String(0.22 + k * 0.78); x.style.transform = `scaleY(${0.72 + k * 0.28})`; }); };
+    const f = () => { if (!ref.current) return; const b = ref.current.getBoundingClientRect(); if (b.top > innerHeight || b.bottom < 0) return; const p = clamp((innerHeight * 0.86 - b.top) / (b.height + innerHeight * 0.32)); w.forEach((x, i) => { const k = clamp(p * (w.length + 7) - i, 0, 7) / 7; x.style.opacity = String(0.22 + k * 0.78); x.style.transform = `scaleY(${0.72 + k * 0.28})`; }); };
     gsap.ticker.add(f); return () => gsap.ticker.remove(f);
   }, [text]);
   return <p ref={ref} className={`d d-m max-w-[19em] !leading-[1.02] ${className ?? ""}`}>{text.split(" ").map((x, i) => <span key={i} className="inline-block origin-bottom me-[.24em]">{x}</span>)}</p>;
 }
-function Drift({ src, w, h, cap, className, by = 9 }: { src: string; w: number; h: number; cap: string; className?: string; by?: number }) {
+function Drift({ src, w, h, cap, className, by = 9, edge }: { src: string; w: number; h: number; cap: string; className?: string; by?: number; edge?: boolean }) {
   const ref = useRef<HTMLElement>(null), im = useRef<HTMLImageElement>(null);
   useCross(ref, (p) => { if (im.current && !reduced()) im.current.style.transform = `scale(1.14) translateY(${(p - 0.5) * -by}%)`; });
-  return <figure ref={ref} className={className}><div className="overflow-clip" style={{ aspectRatio: `${w}/${h}` }}><img ref={im} src={src} alt={cap} width={w} height={h} loading="lazy" className="w-full h-full object-cover" /></div><figcaption className="mt-3 px-[var(--gut)] md:px-0">{cap}</figcaption></figure>;
+  return <figure ref={ref} className={className}><div className="overflow-clip" style={{ aspectRatio: `${w}/${h}` }}><img ref={im} src={src} alt={cap} width={w} height={h} loading="lazy" className="w-full h-full object-cover" /></div><figcaption className={`mt-3 px-[var(--gut)] ${edge ? "" : "md:px-0"}`}>{cap}</figcaption></figure>;
 }
 export function Story() {
   const t = useT(), lang = useLang(), a = useRef<HTMLElement>(null), b = useRef<HTMLElement>(null), c = useRef<HTMLElement>(null), d = useRef<HTMLElement>(null);
@@ -40,10 +40,11 @@ export function Story() {
     <>
       <section ref={a} className="act h-[100svh] wrap"><h1 className="d d-xl max-w-[6.6em] pt-[calc(96px+var(--sat))] relative z-0">{t.story.title}</h1></section>
       <section ref={c} className="act front py-[10svh]"><div className="wrap"><Walk text={t.story.p[0]} /></div>
-        <div className="grid md:grid-cols-12 gap-x-6 mt-[14svh] items-end"><Drift src="/shots/ed-tar.webp" w={1100} h={1400} cap="Interval, Tar" className="md:col-span-5" /><div className="wrap md:col-span-6 md:col-start-7 max-md:mt-10"><Walk text={t.story.p[1]} /></div></div></section>
+        <div className="grid md:grid-cols-12 gap-x-6 mt-[14svh] items-end"><Drift src="/shots/ed-tar.webp" w={1000} h={1250} edge cap="Interval, Tar" className="md:col-span-5" /><div className="wrap md:col-span-6 md:col-start-7 max-md:mt-10"><Walk text={t.story.p[1]} /></div></div></section>
       <section ref={b} className="act front py-[12svh]">
         <div className="grid md:grid-cols-12 gap-x-6 gap-y-10 items-center"><div className="wrap md:col-span-5"><Walk text={t.story.p[2]} className="!text-[clamp(32px,3.7vw,72px)]" /></div><figure className="md:col-span-7"><SplitImage src="/shots/ed-gap.webp" alt={t.story.capGap} w={1500} h={1100} /><figcaption className="mt-3 wrap">{t.story.capGap}</figcaption></figure></div>
         <Drift src="/shots/ed-sand.webp" w={1600} h={1200} cap={t.story.capPrint} className="mt-[14svh] md:w-[78vw] md:ms-auto" />
+        <div className="grid md:grid-cols-12 gap-x-6 gap-y-[10svh] mt-[14svh] items-end"><Drift src="/shots/ed-lace.webp" w={1100} h={1400} edge cap={t.story.capLace} className="md:col-span-7" /><Drift src="/shots/ed-pair.webp" w={1200} h={900} cap={t.story.capPair} by={5} className="md:col-span-5 md:mb-[-9svh]" /></div>
       </section>
       <section ref={d} className="act h-[230svh]"><div className="pin fore !mt-0 wrap flex items-center max-md:items-end max-md:pb-[100px]"><div className="md:w-[50%]"><p className="d d-m !leading-[1.02]">{t.story.p[3]}</p><TLink href={`/${lang}/shop/`} className="btn mt-8">{t.hero.shop}</TLink></div></div></section>
     </>

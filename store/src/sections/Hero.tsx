@@ -27,14 +27,14 @@ function Word({ front, id }: { front: boolean; id: string }) {
 export function Hero() {
   const t = useT(), lang = useLang(), ref = useRef<HTMLElement>(null), intro = useStage((s) => s.intro);
   const { record, setRecord } = useShop();
-  const time = useRef<HTMLSpanElement>(null), btn = useRef<HTMLButtonElement>(null), pin = useRef(0);
+  const time = useRef<HTMLSpanElement>(null), btn = useRef<HTMLButtonElement>(null), pin = useRef(0), t0 = useRef(0), copy = useRef<HTMLDivElement>(null);
   const [needTilt, setNeedTilt] = useState(false), [held, setHeld] = useState(false);
 
   useSection(ref, (p) => {
     pin.current = p;
     const m = portrait();
     setPose(keyPose(p, m
-      ? [[0, { x: 0, y: 0.115, s: 0.92, yaw: 0.62, pitch: 0.3, roll: 0.16, alpha: 1, lift: 0.7, shadow: 0.55, tilt: 1 }], [1, { x: 0, y: 0.1, s: 0.92, yaw: 0, pitch: 0, roll: 0, alpha: 1, lift: 0.8, shadow: 0, tilt: 0.3 }]]
+      ? [[0, { x: 0, y: 0.115, s: 0.92, yaw: 0.62, pitch: 0.3, roll: 0.16, alpha: 1, lift: 0.7, shadow: 0.55, tilt: 1 }], [0.6, { x: 0, y: 0, s: 1.12, yaw: 1.5, pitch: 0.32, roll: 0.05, alpha: 1, lift: 0.8, shadow: 0.3, tilt: 0.6 }], [1, { x: 0, y: 0, s: 0.6, yaw: 0, pitch: 0, roll: 0, alpha: 1, lift: 0.8, shadow: 0, tilt: 0.3 }]]
       : [[0, { x: 0.012, y: 0.025, s: 0.6, yaw: 0.62, pitch: 0.26, roll: 0.13, alpha: 1, lift: 0.5, shadow: 0.4, tilt: 1 }], [0.55, { x: 0, y: 0.02, s: 0.62, yaw: 1.5, pitch: 0.32, roll: 0.05, alpha: 1, lift: 0.8, shadow: 0.3, tilt: 0.6 }], [1, { x: 0, y: 0, s: 0.3, yaw: 0, pitch: 0, roll: 0, alpha: 1, lift: 0.8, shadow: 0, tilt: 0.1 }]]));
   }, () => {
     const p = bySlug("interval-flare")!;
@@ -61,15 +61,16 @@ export function Hero() {
         const y = H.h * a * vh * 0.13 + wob * 9 + inn[i].v * vh * (i % 2 ? 1.05 : -1.05) + s * a * vh * 0.42;
         l.style.transform = `translate3d(${s * side * innerWidth * 0.13 + H.h * side * 7}px,${y}px,0) rotate(${H.h * r * 0.62 + s * r * 1.5}deg) scale(${1 + H.impact * 0.1},${1 - H.impact * 0.3})`;
       }
-      if (time.current) time.current.textContent = (H.on ? H.t : 0).toFixed(1);
+      if (copy.current) { const o = seg(pin.current, 0.2, 0.5), c = copy.current.style; c.opacity = String(1 - o); c.translate = calm ? "none" : `0 ${-o * 40}px`; c.visibility = o > 0.98 ? "hidden" : "visible"; }
+      if (time.current) time.current.textContent = (H.on ? (performance.now() - t0.current) / 1000 : 0).toFixed(1);
     };
     gsap.ticker.add(f);
     return () => { gsap.ticker.remove(f); tw.forEach((x) => x.kill()); };
   }, [intro]);
 
   const was = useRef(0);
-  const start = () => { if (live.hold.on) return; live.hold.on = true; live.hold.t = 0; live.hold.v = Math.max(live.hold.v, 0.5); setHeld(true); };
-  const stop = () => { if (!live.hold.on) return; live.hold.on = false; setHeld(false); const s = Math.round(live.hold.t * 10) / 10; if (s > 0.4 && s > useShop.getState().record) setRecord(s); };
+  const start = () => { if (live.hold.on) return; live.hold.on = true; t0.current = performance.now(); live.hold.v = Math.max(live.hold.v, 0.5); setHeld(true); };
+  const stop = () => { if (!live.hold.on) return; live.hold.on = false; setHeld(false); const s = Math.round((performance.now() - t0.current) / 100) / 10; if (s > 0.4 && s > useShop.getState().record) setRecord(s); };
   useEffect(() => {
     const f = () => { air(live.hold.on ? live.hold.h : 0); if (live.hold.impact > 0.2 && was.current <= 0.2) thud(live.hold.impact); was.current = live.hold.impact; };
     gsap.ticker.add(f); addEventListener("pointerup", stop); addEventListener("pointercancel", stop); addEventListener("blur", stop);
@@ -82,7 +83,7 @@ export function Hero() {
       <div className="pin fore">
         <Word front id="hw-f" />
         <h1 id="hero-h" className="sr-only">NEITHER. {t.hero.line}</h1>
-        <div className={`wrap absolute inset-x-0 bottom-[calc(78px+var(--sab))] md:bottom-9 flex flex-col md:flex-row md:items-end justify-between gap-5 transition-opacity duration-700 ${intro ? "opacity-100" : "opacity-0"}`}>
+        <div ref={copy} className="absolute inset-0 pointer-events-none"><div className={`wrap pointer-events-auto absolute inset-x-0 bottom-[calc(78px+var(--sab))] md:bottom-9 flex flex-col md:flex-row md:items-end justify-between gap-5 transition-opacity duration-700 ${intro ? "opacity-100" : "opacity-0"}`}>
           <div className="max-w-[31ch]">
             <p className="d d-s mb-2">{t.hero.line}</p>
             <p>{t.hero.sub}</p>
@@ -100,12 +101,12 @@ export function Hero() {
             {needTilt && <button type="button" className="chip md:hidden" onClick={async () => { await (window.DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission().catch(() => {}); setNeedTilt(false); }}>{t.hero.tilt}</button>}
             <Magnetic><TLink href={`/${lang}/shop/`} className="btn">{t.hero.shop}</TLink></Magnetic>
           </div>
-        </div>
+        </div></div>
       </div>
       <style>{`
         .hero-word{font-size:min(42.6vw,92svh);font-weight:900;font-stretch:50%;letter-spacing:-.012em;line-height:.7;translate:0 calc(-50% - 2svh)}
-        @media(max-width:767px){.hero-word{font-size:min(69vw,36svh);line-height:.72;translate:0 calc(-50% - 13svh);justify-content:space-between}
-          .hero-l{flex:none}.hero-l:nth-child(-n+3){width:33%;font-stretch:73%}.hero-l:nth-child(n+4){width:25%}.hero-l{text-align:center}}
+        @media(max-width:767px){.hero-word{font-size:min(62vw,36svh);line-height:.72;translate:0 calc(-50% - 13svh);justify-content:space-between}
+          .hero-l{flex:none}.hero-l:nth-child(-n+3){width:33%;font-stretch:73%}.hero-l:nth-child(n+4){width:25%;font-size:.94em}.hero-l{text-align:center}}
       `}</style>
     </section>
   );

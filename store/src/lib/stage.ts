@@ -24,7 +24,7 @@ export const setPose = (p: Partial<Pose>) => void Object.assign(pose, p);
 export const live = {
   pointer: { x: 0, y: 0 }, // -1..1
   drag: { yaw: 0, pitch: 0, vy: 0, vp: 0, active: false },
-  hold: { on: false, t: 0, h: 0, v: 0, impact: 0 }, // h: 0..1 height, impact: 1 -> 0 after landing
+  hold: { on: false, h: 0, v: 0, impact: 0 }, // h: 0..1 height, impact: 1 -> 0 after landing
   anchors: {} as Record<string, { x: number; y: number }>,
   focus: null as string | null, // isolated part
   oy: 0, // scroll offset applied without easing, so the shoe can be glued to the page

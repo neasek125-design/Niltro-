@@ -31,7 +31,7 @@ export function Instant() {
     const im = Array.from(plate.current!.children) as HTMLElement[], words = Array.from(lines.current!.children) as HTMLElement[], calm = reduced();
     const f = () => {
       const q = st.current;
-      if (ref.current!.getBoundingClientRect().bottom < 0 || ref.current!.getBoundingClientRect().top > innerHeight) return;
+      if (!ref.current) return; const box = ref.current.getBoundingClientRect(); if (box.bottom < 0 || box.top > innerHeight) return;
       q.scrub += (q.want - q.scrub) * (calm ? 1 : 0.12);
       const open = calm ? 1 : ease(seg(q.p, 0.03, 0.2)), W = plate.current!.offsetWidth, Hh = plate.current!.offsetHeight, w = im[0].offsetWidth;
       im.forEach((el, i) => {
@@ -54,10 +54,10 @@ export function Instant() {
   return (
     <section ref={ref} className="act h-[330svh]" aria-labelledby="ins">
       <div className="pin wrap flex flex-col">
-        <h2 id="ins" className="d pt-[calc(76px+var(--sat))] text-[clamp(54px,min(11vw,18.5svh),220px)] max-md:text-[19vw]">
+        <h2 id="ins" className="d pt-[calc(76px+var(--sat))] text-[clamp(54px,min(11vw,18.5svh),220px)] max-md:text-[min(15.5vw,9svh)]">
           <span ref={lines} className="block">{[t.instant.a, t.instant.b, t.instant.c, t.instant.d].map((l, i) => <span key={i} className="block origin-bottom will-change-transform">{l} </span>)}</span>
         </h2>
-        <div className="absolute inset-x-[var(--gut)] bottom-[calc(150px+var(--sab))] md:bottom-[92px] top-[34svh] md:top-[17svh] touch-pan-y" data-cursor={t.product.drag.split(" ")[0]} dir="ltr"
+        <div className="absolute inset-x-[var(--gut)] bottom-[calc(150px+var(--sab))] md:bottom-[92px] top-[calc(96px+min(66vw,38svh)+var(--sat))] md:top-[17svh] touch-pan-y" data-cursor={t.product.drag.split(" ")[0]} dir="ltr"
           onPointerDown={(e) => { st.current.drag = true; e.currentTarget.setPointerCapture(e.pointerId); drag(e); }} onPointerMove={(e) => (st.current.drag || e.pointerType === "mouse") && drag(e)} onPointerUp={() => (st.current.drag = false)} onPointerCancel={() => (st.current.drag = false)}>
           <div ref={plate} className="absolute inset-0 pointer-events-none">
             {Array.from({ length: N }, (_, i) => <img key={i} src={shot("interval-flare", "side")} alt="" width={1200} height={900} draggable={false} className="absolute bottom-0 left-1/2 w-[clamp(150px,23vw,430px)] h-auto -ml-[calc(clamp(150px,23vw,430px)/2)] origin-[34%_78%] will-change-transform opacity-0" />)}

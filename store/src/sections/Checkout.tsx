@@ -45,7 +45,7 @@ export function Checkout() {
   if (up && !bag.length) return <section className={shell}><CalmTop /><h1 className="d d-l max-w-[12em]">{c.empty}</h1><TLink href={`/${lang}/shop/`} className="btn mt-8">{c.again}</TLink></section>;
   return (
     <section className={shell}>
-      <CalmTop />
+      <CalmTop hex={up ? bySlug(bag[0]?.slug)?.world : undefined} />
       <h1 className="d d-l">{c.title}</h1>
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-x-[7vw] gap-y-12 mt-6">
         <form ref={form} noValidate onSubmit={next}>

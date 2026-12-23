@@ -62,8 +62,9 @@ export function ProductView({ slug }: { slug: string }) {
     });
   };
   useSection(top, (_, raw) => { st.current.active = 1; frame(raw); }, () => { live.k = 6; setWorld(p.world); });
-  useSection(dye, (pin) => {
+  useSection(dye, (pin, raw) => {
     st.current.active = 2;
+    if (portrait() && raw < 0) live.oy = raw / innerHeight; // on a phone the shoe rides in with its own section
     const m = portrait(), X = lang === "he" ? -1 : 1;
     setPose(keyPose(pin, [[0, { x: m ? 0 : -0.2 * X, y: m ? 0.2 : 0, s: m ? 0.8 : 0.46, yaw: 0.35, pitch: 0.22 }], [1, { x: m ? 0 : -0.2 * X, y: m ? 0.2 : 0, s: m ? 0.8 : 0.46, yaw: 0.35 + Math.PI * 2, pitch: 0.22 }]]));
     setPose({ explode: 0, alpha: 1, shadow: 0.6, lift: 0.4, tilt: 0.7 });

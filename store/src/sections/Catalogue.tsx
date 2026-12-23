@@ -1,11 +1,13 @@
 "use client";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { fmt, price } from "@/lib/i18n";
 import { products, shot, SIZES, type Product } from "@/lib/products";
 import { useUI } from "@/lib/store";
-import { HOUSE, setWorld } from "@/lib/world";
+import { useTileWorlds } from "@/lib/useTileWorlds";
+import { setWorld } from "@/lib/world";
 import { useLang, useT } from "@/components/Ctx";
 import { useDialog } from "@/components/Panels";
 import { Save, Spin } from "@/components/Shoe2D";
@@ -29,7 +31,7 @@ function Tile({ p, span, i }: { p: Product; span: number; i: number }) {
   const lang = useLang(), t = useT(), look = useUI((s) => s.look);
   return (
     <motion.li layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ layout: { type: "spring", stiffness: 210, damping: 27 }, opacity: { duration: 0.3 } }} className="group relative flex flex-col justify-end max-md:!col-span-full" style={{ gridColumn: `span ${span}` }}
-      onPointerEnter={(e) => e.pointerType === "mouse" && setWorld(p.world)}>
+      data-world={p.world} onPointerEnter={(e) => e.pointerType === "mouse" && setWorld(p.world)}>
       <div className="border-b-[3px] border-ink">
         <TLink href={`/${lang}/shoe/${p.slug}/`} to={p.world} draggable={false} aria-label={`${p.silhouette.name}, ${p.colour[lang]}, ${price(p.price, lang)}`} className="block" onFocus={() => setWorld(p.world)}>
           <Spin p={p} hint className={`mb-[-9%] ${i % 5 === 1 ? "md:mt-10" : ""}`} />
@@ -45,7 +47,7 @@ function Tile({ p, span, i }: { p: Product; span: number; i: number }) {
 function Row({ p }: { p: Product }) {
   const lang = useLang(), t = useT(), look = useUI((s) => s.look);
   return (
-    <motion.li layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="group relative border-b-[1.5px] border-line grid grid-cols-[1fr_auto] items-center" style={{ borderColor: "var(--line)" }} onPointerEnter={(e) => e.pointerType === "mouse" && setWorld(p.world)}>
+    <motion.li layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="group relative border-b-[1.5px] border-line grid grid-cols-[1fr_auto] items-center" style={{ borderColor: "var(--line)" }} data-world={p.world} onPointerEnter={(e) => e.pointerType === "mouse" && setWorld(p.world)}>
       <TLink href={`/${lang}/shoe/${p.slug}/`} to={p.world} className="grid grid-cols-[96px_1fr_auto] md:grid-cols-[15vw_2fr_1fr_1fr_1fr] items-center gap-4 min-h-[88px]" onFocus={() => setWorld(p.world)}>
         <img src={shot(p.slug, "side")} alt="" width={1200} height={900} loading="lazy" className="w-full transition-transform duration-500 group-hover:scale-110" />
         <span className="d d-m max-md:text-[30px]"><span className="lat">{p.silhouette.name}</span> {p.colour[lang]}</span>
@@ -84,9 +86,11 @@ export function Catalogue() {
   }, [q]);
   const active = q.use.length + q.tone.length + q.size.length + (q.max < MAX ? 1 : 0) + (q.limited ? 1 : 0);
   const clear = () => set({ use: [], tone: [], size: [], max: MAX, limited: false });
+  const floor = useRef<HTMLElement>(null);
+  useTileWorlds(floor, q.view + list.map((p) => p.slug).join());
   const ref = useDialog(open && mob, () => setOpen(false));
   return (
-    <section className="act front pt-[calc(88px+var(--sat))] pb-[10svh] min-h-[100svh]" onPointerLeave={() => setWorld(HOUSE)}>
+    <section ref={floor} className="act front pt-[calc(88px+var(--sat))] pb-[10svh] min-h-[100svh]">
       <CalmTop />
       <div className="wrap">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-b-[3px] border-ink pb-5">
@@ -107,6 +111,7 @@ export function Catalogue() {
           <motion.ul layout className="grid grid-cols-12 gap-x-[2.2vw] gap-y-[7svh] mt-[3svh]"><AnimatePresence mode="popLayout">{list.map((p, i) => <Tile key={p.slug} p={p} i={i} span={list.length < 3 ? 6 : RHYTHM[i % 12]} />)}</AnimatePresence></motion.ul>
         ) : <ul className="mt-2"><AnimatePresence>{list.map((p) => <Row key={p.slug} p={p} />)}</AnimatePresence></ul>}
       </div>
+      {mob && createPortal(
       <AnimatePresence>
         {open && mob && (
           <motion.div key="fm" ref={ref} role="dialog" aria-modal="true" aria-label={t.shop.filter} data-lenis-prevent initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }} className="fixed inset-x-0 bottom-0 z-[70] sheet border-t-[3px] border-ink max-h-[88svh] overflow-y-auto wrap pt-5 pb-[calc(20px+var(--sab))] grid gap-6">
@@ -115,7 +120,9 @@ export function Catalogue() {
             <button type="button" className="btn w-full" onClick={() => setOpen(false)}>{fmt(t.shop.apply, { n: list.length })}</button>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+        document.body,
+      )}
     </section>
   );
 }

@@ -18,8 +18,8 @@ export function SizeRuler({ value, onChange, gone, compact }: { value: number | 
   };
   const live = SIZES.filter((s) => !gone.includes(s));
   return (
-    <div className="flex items-end gap-4">
-      {!compact && <motion.div aria-hidden="true" className="shrink-0 origin-bottom w-[52px]" animate={{ scale: value ? 0.72 + ((value - 36) / 11) * 0.28 : 0.72, opacity: value ? 1 : 0.35 }} transition={{ type: "spring", stiffness: 300, damping: 17 }}><Print className="w-full h-auto" width={8.6} /></motion.div>}
+    <div className="flex items-end gap-3 md:gap-4">
+      {!compact && <motion.div aria-hidden="true" className="shrink-0 origin-bottom w-[34px] md:w-[52px]" animate={{ scale: value ? 0.72 + ((value - 36) / 11) * 0.28 : 0.72, opacity: value ? 1 : 0.35 }} transition={{ type: "spring", stiffness: 300, damping: 17 }}><Print className="w-full h-auto" width={8.6} /></motion.div>}
       <div className="flex-1 min-w-0">
         <div className="flex justify-between items-baseline min-h-[1.6em] mb-2" aria-live="polite">
           <span className="font-semibold">{value ? <>EU {value} <span className="soft font-normal" dir="ltr">US {usMen(value)} / UK {uk(value)}</span></> : t.product.sizeHint}</span>

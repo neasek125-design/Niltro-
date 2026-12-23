@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmt, price } from "@/lib/i18n";
-import { bySlug, products, shot } from "@/lib/products";
+import { bySlug, products, shot, trending } from "@/lib/products";
 import { useShop, useUI } from "@/lib/store";
 import { live } from "@/lib/stage";
 import { useLang, useT } from "./Ctx";
@@ -91,7 +91,7 @@ export const searchShoes = (q: string) => { const w = norm(q).split(/\s+/).filte
 function Search() {
   const t = useT(), lang = useLang(), { open } = useUI(), nav = useNav();
   const [q, setQ] = useState("");
-  const res = useMemo(() => searchShoes(q), [q]), pages = q ? nav.filter((n) => norm(n.name).includes(norm(q))) : [];
+  const res = useMemo(() => (q ? searchShoes(q) : trending), [q]), pages = q ? nav.filter((n) => norm(n.name).includes(norm(q))) : [];
   const ref = useDialog(true, () => open(null));
   return (
     <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={t.nav.search} data-lenis-prevent className="fixed inset-0 z-[70] bg-ink text-world overflow-y-auto wrap pt-[calc(20px+var(--sat))] pb-24"
@@ -102,6 +102,7 @@ function Search() {
       <p className="sr-only" role="status">{q ? fmt(res.length === 1 ? t.shop.one : t.shop.results, { n: res.length }) : ""}</p>
       {!q && <div className="flex flex-wrap items-center gap-3 mt-7"><span className="opacity-80">{t.search.try}</span>{t.search.tries.map((x) => <button key={x} type="button" className="chip !border-current/40" onClick={() => setQ(x)}>{x}</button>)}</div>}
       {q && !res.length && !pages.length && <div className="mt-8 grid gap-2"><p className="d d-m">{fmt(t.search.none, { q })}</p><p className="lead opacity-80">{t.search.hint}</p></div>}
+      {!q && <h2 className="d d-s mt-10">{t.trending.title}</h2>}
       <ul className="mt-6 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         <AnimatePresence mode="popLayout">
           {res.map((p) => (
