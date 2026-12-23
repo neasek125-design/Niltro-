@@ -1,6 +1,6 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useLayoutEffect } from "react";
 import { useShop, useUI } from "@/lib/store";
 import { gsap } from "@/lib/useSection";
 import { useLang, useT } from "./Ctx";
@@ -34,7 +34,7 @@ export function Header() {
   }, [bump]); // eslint-disable-line react-hooks/exhaustive-deps
   // out of the way while walking down the page, back as soon as you turn round
   const bar = useRef<HTMLElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let last = scrollY, acc = 0;
     const f = () => {
       const y = scrollY, d = y - last; last = y; acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;

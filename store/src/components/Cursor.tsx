@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import { gsap } from "@/lib/useSection";
 import { Print } from "./Print";
 
@@ -11,7 +11,7 @@ export function Cursor() {
   const ref = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), word = useRef<HTMLSpanElement>(null);
   const [on, setOn] = useState(false);
   useEffect(() => { setOn(matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches); }, []);
-  useEffect(() => {
+  useLayoutEffect(() => { // layout effect: its cleanup runs before another frame can touch removed nodes
     if (!on) return;
     document.documentElement.classList.add("has-cursor");
     const c = { x: -99, y: -99 }, t = { x: -99, y: -99 }; let ang = 0, big = 1, bigT = 1;
