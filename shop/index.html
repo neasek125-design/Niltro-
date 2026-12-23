@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Niltro משקפי שמש</title>
-<meta name="claude:search" content="An interactive 3D sunglasses store in Hebrew. Scrolling puts the glasses on and starts a motorcycle ride toward a giant sun, then takes the pair apart, lets you pick frame and lens colours, and fills a shopping bag. Dark, cinematic product site.">
+<meta name="claude:search" content="An interactive 3D sunglasses store in Hebrew, set inside a real 360 degree photograph of a frozen lake in the Swiss Alps. Scrolling puts the glasses on, looks around the valley through the lens, takes the pair apart, and lets you pick frame and lens colours and fill a shopping bag.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600&display=swap">
@@ -16,7 +16,7 @@
 <header>
   <a class="logo" href="#top" dir="ltr">niltro</a>
   <nav aria-label="ראשי">
-    <a href="#ride">הרכיבה</a><a href="#studio">הסטודיו</a><a href="#all">כל הדגמים</a>
+    <a href="#view">הנוף</a><a href="#studio">הסטודיו</a><a href="#all">כל הדגמים</a>
   </nav>
   <button id="bagBtn" type="button">הסל <b id="bagN">0</b></button>
 </header>
@@ -26,7 +26,7 @@
     <div class="lead">
       <h1>תורך.</h1>
       <p id="heroHe"></p>
-      <a class="go" href="#ride">לגלול ולרכוב <span aria-hidden="true">↓</span></a>
+      <a class="go" href="#view">לגלול ולהרכיב <span aria-hidden="true">↓</span></a>
     </div>
     <div class="dock">
       <div class="now"><strong id="heroName" dir="ltr"></strong><span id="heroPrice"></span></div>
@@ -35,11 +35,11 @@
     </div>
   </section>
 
-  <section id="ride">
+  <section id="view">
     <div class="pin" id="caps">
-      <p class="cap"><b>מרכיבים.</b> העולם מקבל את הצבע של העדשה.</p>
-      <p class="cap"><b>השמש מולך.</b> העיניים נשארות על הכביש.</p>
-      <p class="cap"><b>נשארים במקום.</b> גם כשהכביש נשכב לתוך הפנייה.</p>
+      <p class="cap"><b>מרכיבים.</b> הסינוור נעלם, והשלג מקבל צורה.</p>
+      <p class="cap"><b>מסתכלים מסביב.</b> אגם איזולה, שווייץ. צילום אמיתי של 360 מעלות.</p>
+      <p class="cap"><b>עם ובלי.</b> אותו הר, דרך העדשה ולצידה.</p>
     </div>
   </section>
 
@@ -47,7 +47,7 @@
     <div class="pin">
       <h2>מה יש בפנים</h2>
       <svg id="wires" aria-hidden="true"></svg>
-      <div class="tag" data-a="arm"><b>זרוע</b><span>מתעקלת מאחורי האוזן ונכנסת מתחת לקסדה</span></div>
+      <div class="tag" data-a="arm"><b>זרוע</b><span>מתעקלת מאחורי האוזן ונכנסת מתחת לכובע</span></div>
       <div class="tag" data-a="hinge"><b>ציר</b><span>שלוש טבעות ובורג אחד שאפשר להדק בבית</span></div>
       <div class="tag" data-a="frame"><b>מסגרת</b><span id="tFrame"></span></div>
       <div class="tag" data-a="lens"><b>עדשה</b><span id="tLens"></span></div>
@@ -76,7 +76,7 @@
 <footer>
   <p class="logo" dir="ltr">niltro</p>
   <nav aria-label="תחתון"><a href="#top">למעלה</a><a href="#studio">הסטודיו</a><a href="#all">כל הדגמים</a></nav>
-  <p>חנות הדגמה: הדגמים, המחירים והמידות הם לדוגמה, ואין חיבור לתשלום.</p>
+  <p>חנות הדגמה: הדגמים, המחירים והמידות הם לדוגמה, ואין חיבור לתשלום. הנוף: Lago d'Isola, שווייץ, וגם הסלע, מ־<a href="https://polyhaven.com/a/lago_disola">Poly Haven</a> (CC0).</p>
 </footer>
 
 <dialog id="bag" aria-labelledby="bagT">

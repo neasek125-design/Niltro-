@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildGlasses, createMaterials, applyFinish } from './glasses.js';
-import { createWorld, createUniforms, skyMesh } from './world.js';
+import { shared, createBackdrop, createLights, turnWorld, loadPanorama, loadLight, loadRock, heightField, restPose } from './stage.js';
 import { MODELS, FRAMES, LENSES } from './catalog.js';
 
 const $ = id => document.getElementById(id);
@@ -22,84 +22,67 @@ try {
 
 // ---------- תלת־ממד ----------
 let gfx = null;
-try { gfx = initGraphics(); } catch (e) { console.warn('WebGL לא זמין', e); $('gl').remove(); }
 
-function initGraphics() {
-  const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true });
+async function initGraphics() {
+  const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
   renderer.autoClear = false;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .05, 50);
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.55;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .05, 60);
   camera.position.z = 6;
-  const key = new THREE.DirectionalLight('#fff', 1.6); key.position.set(-2, 4, 5); scene.add(key);
-  const rim = new THREE.DirectionalLight('#fff', 3); rim.position.set(1, 1, -5); scene.add(rim);
-  const mats = createMaterials(), uni = createUniforms(), world = createWorld(uni);
-  const pivot = new THREE.Group(); scene.add(pivot);
+  const lights = createLights(scene), back = createBackdrop(), mats = createMaterials();
+  const [env, rock] = await Promise.all([loadLight(renderer), loadRock(renderer), loadPanorama('assets/lago-2k.jpg', renderer)]);
+  scene.environment = env;
+  const set = new THREE.Group(), pivot = new THREE.Group(); set.add(rock); scene.add(set, pivot);
+  const height = heightField(rock);
 
-  // סביבת השתקפות: אותה שקיעה, ועוד לוחות אור של סטודיו
-  const envScene = new THREE.Scene(), envU = createUniforms(), pm = new THREE.PMREMGenerator(renderer);
-  envU.uSunDir.value.set(.35, .3, -1); envU.uSunR.value = .3;
-  const envSky = skyMesh(envU); envSky.scale.setScalar(.1); envSky.rotation.y = Math.PI; envScene.add(envSky);
-  const box = (w, h, p, v) => {
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide }));
-    b.position.set(...p); b.lookAt(0, 0, 0); envScene.add(b);
-  };
-  box(14, 3, [0, 13, 5], 7); box(2, 11, [-14, 3, 4], 5); box(1.4, 9, [14, 2, 1], 4); box(8, 1.2, [0, 6, -14], 3);
-  box(16, 6, [2, 7.5, 12], 1.1); // מסך רך מול העדשות, כדי שהצבע שלהן ייראה
-  let env = null;
-  function palette(m) {
-    for (const u of [uni, envU]) { u.uSun.value.set(m.sun); u.uSky.value.set(m.sky); u.uHaze.value.set(m.haze); }
-    const old = env; env = pm.fromScene(envScene, 0, .1, 100);
-    scene.environment = world.scene.environment = env.texture; old?.dispose();
-    rim.color.set(m.sun); world.eyes.material.color.set(m.sun); world.moto.userData.paint.color.set(m.sun).multiplyScalar(.45);
-  }
-
-  let glasses = null;
+  let glasses = null, rest = null;
   function show(m) {
     if (glasses) { pivot.remove(glasses); glasses.userData.dispose(); }
-    glasses = buildGlasses(m.kind, mats); glasses.position.z = .35; pivot.add(glasses);
+    glasses = buildGlasses(m.kind, mats); rest = restPose(glasses, height, .1, .75, .3);
+    glasses.position.set(0, 0, 0); glasses.rotation.set(0, 0, 0); pivot.add(glasses);
   }
-  const finish = c => {
-    applyFinish(mats, FRAMES[c.frame], LENSES[c.lens]);
-    uni.uTint.value.set(LENSES[c.lens].color).lerp(new THREE.Color('#fff'), .12);
-  };
+  const finish = c => applyFinish(mats, FRAMES[c.frame], LENSES[c.lens]);
 
-  // תמונות קטלוג מאותו מודל בדיוק
+  function draw(yaw, pitch, fov, blur) {
+    turnWorld(yaw, scene, lights);
+    const t = Math.tan(fov * Math.PI / 360);
+    back.u.uTan.value.set(t * camera.aspect, t); back.u.uPitch.value = pitch * Math.PI / 180; back.u.uBlur.value = blur;
+    back.u.uPix.value = 2 * t / renderer.domElement.height;
+    renderer.clear(); renderer.render(back.scene, back.camera);
+    renderer.clearDepth(); renderer.render(scene, camera);
+  }
+  // תמונה לסל, בצבעים שנבחרו ועל רקע אותו נוף
   function snapshot(m, c) {
-    renderer.setPixelRatio(1); renderer.setSize(720, 480, false);
-    camera.aspect = 1.5; camera.updateProjectionMatrix();
-    palette(m); show(m); finish(c);
-    pivot.position.set(0, -.02, 0); pivot.scale.setScalar(1.42); pivot.rotation.set(.12, -.5, 0);
-    renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, camera);
-    return renderer.domElement.toDataURL('image/png');
+    renderer.setPixelRatio(1); renderer.setSize(480, 320, false); camera.aspect = 1.5; camera.updateProjectionMatrix();
+    show(m); finish(c); set.visible = false; pivot.visible = true;
+    pivot.position.set(0, -.02, 0); pivot.scale.setScalar(1.15); pivot.rotation.set(.12, -.45, 0);
+    Object.assign(back.u.uTop, { value: 0 }); back.u.uShade.value = back.u.uGlare.value = shared.uAdapt.value = 0;
+    draw(96, 4, 50, .02);
+    return renderer.domElement.toDataURL('image/jpeg', .88);
   }
-  return { renderer, scene, camera, uni, world, pivot, palette, show, finish, snapshot, get glasses() { return glasses; } };
+  return { renderer, scene, camera, back, lights, set, pivot, show, finish, snapshot, draw, get glasses() { return glasses; }, get rest() { return rest; } };
 }
 
-function restore() {
-  gfx.palette(model); gfx.show(model); gfx.finish(choice[model.id]); resize();
-}
+function restore() { gfx.show(model); gfx.finish(choice[model.id]); resize(); }
 function resize() {
-  if (!gfx) return;
-  const w = innerWidth, h = $('gl').clientHeight, { renderer, camera, world } = gfx;
+  const w = innerWidth, h = $('gl').clientHeight, { renderer, camera } = gfx;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false);
-  camera.aspect = world.camera.aspect = w / h;
-  camera.updateProjectionMatrix(); world.camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 
 // ---------- ממשק ----------
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const pic = (id, alt = '') => thumbs[id] ? [el('img', { src: thumbs[id], alt, width: 720, height: 480 })] : [];
+const pic = (id, alt = '') => thumbs[id] ? [el('img', { src: thumbs[id], alt, width: 1200, height: 800 })] : [];
 const latin = t => el('b', { textContent: t, dir: 'ltr' });
 
 function select(m) {
-  if (m !== model) { model = m; spin = calm.matches ? 0 : 1; if (gfx) { gfx.palette(m); gfx.show(m); } }
+  if (m !== model) { model = m; spin = calm.matches ? 0 : 1; gfx?.show(m); }
   paint();
 }
 function paint() {
   const c = choice[model.id], f = FRAMES[c.frame], l = LENSES[c.lens];
   gfx?.finish(c);
-  const root = document.documentElement.style;
-  root.setProperty('--sun', model.sun); root.setProperty('--bg', model.sky);
   $('heroName').textContent = $('sName').textContent = model.name;
   $('heroHe').textContent = $('sHe').textContent = model.he;
   $('heroPrice').textContent = money(model.price);
@@ -176,9 +159,11 @@ const caps = [...document.querySelectorAll('.cap')], tags = [...document.querySe
 const wires = tags.map(() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); $('wires').append(p); return p; });
 const progress = id => { const r = $(id).getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
 const entering = id => clamp(1 - $(id).getBoundingClientRect().top / innerHeight);
-const lerpPose = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
-const P = new THREE.Vector3();
-let smooth = scrollY, last = 0, kmh = 0, lastRide = 0;
+const A = new THREE.Vector3(), EU = new THREE.Euler();
+const pose = (x, y, z, s, rx, ry, rz = 0) => ({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(EU.set(rx, ry, rz)), s });
+const blend = (a, b, t) => ({ p: a.p.clone().lerp(b.p, t), q: a.q.clone().slerp(b.q, t), s: mix(a.s, b.s, t) });
+let smoothView = 0, last = 0, lookX = 0, lookT = 0;
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') lookT = e.clientX / innerWidth - .5; });
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -186,59 +171,60 @@ function frame(now) {
   const allTop = $('all').getBoundingClientRect().top;
   document.querySelector('header').classList.toggle('over', allTop <= 60);
   if (allTop <= 0) return; // הקנבס מכוסה
-  const { renderer, scene, camera, uni, world, pivot, glasses } = gfx;
-  smooth = calm.matches ? scrollY : mix(scrollY, smooth, Math.exp(-dt * 9));
+  const { back, set, pivot, glasses, rest, camera } = gfx, soft = calm.matches ? 1 : 1 - Math.exp(-dt * 9);
+  smoothView += (progress('view') - smoothView) * soft; lookX += ((calm.matches ? 0 : lookT) - lookX) * soft * .4;
+  const view = smoothView, parts = progress('parts'), studio = entering('studio'), partsIn = entering('parts');
+  const wide = camera.aspect > 1, W = 2 * Math.tan(THREE.MathUtils.degToRad(16)) * 6 * camera.aspect;
+  const fit = k => Math.min(1.25, W * k / 2.6), t = calm.matches ? 0 : now / 1000;
 
-  const ride = progress('ride'), parts = progress('parts'), studio = entering('studio'), partsIn = entering('parts');
-  const wear = ramp(ride, .02, .24), off = ramp(ride, .84, 1), worn = ramp(wear, .72, 1) * (1 - ramp(off, 0, .35));
-  const W = 2 * Math.tan(THREE.MathUtils.degToRad(16)) * 6 * camera.aspect, wide = camera.aspect > 1;
-  const fit = k => Math.min(1.3, W * k / 2.6);
-  const t = calm.matches ? 0 : now / 1000;
+  // הסלע במרחב המצלמה
+  const lift = ramp(view, .01, .16), ss = wide ? fit(.44) : fit(.74);
+  set.scale.setScalar(ss); set.rotation.set(.2, wide ? .06 : 0, -.09);
+  set.position.set(wide ? -W * .17 : 0, (wide ? -1.02 : -.62) - lift * 4.5, -.3); set.updateMatrixWorld();
+  set.visible = lift < 1 && studio === 0;
+  const resting = { p: rest.p.clone().applyMatrix4(set.matrixWorld), q: set.quaternion.clone().multiply(rest.q), s: ss };
+  if (lift > 0) resting.p.y += lift * 4.5; // המשקפיים לא יורדים עם הסלע
 
-  // תנוחה: [x, y, z, קנה מידה, סיבוב X, סיבוב Y]
-  const hero = wide ? [-W * .17, .12, 0, fit(.52), .1 + Math.sin(t * .7) * .03, .42 + Math.sin(t * .5) * .1] : [0, .02, 0, fit(.88), .1, .4 + Math.sin(t * .5) * .1];
-  const face = [0, 0, 6.6, 1.25, 0, Math.PI];
-  const apart = [0, wide ? -.08 : 0, 0, fit(wide ? .5 : .58), .3, -.62 + parts * .3];
-  const show = wide ? [-W * .2, 0, 0, fit(.5), .1 + pitch, .5 + yaw] : [0, .72, 0, fit(.82), .1 + pitch, .5 + yaw];
-  let pose = off > 0 ? lerpPose(face, apart, off) : lerpPose(hero, face, wear);
-  // קודם מסתובבים, אחר כך מתקרבים
-  if (off === 0) { pose[2] = mix(0, 6.6, wear ** 2.2); pose[5] = mix(hero[5], Math.PI, ramp(wear, 0, .6)); }
-  else pose[2] = 6.6 * (1 - off) ** 2.2;
-  if (studio > 0) pose = lerpPose(pose, show, ramp(studio, .1, .95));
+  // תנוחות: מונחים, מורכבים (עדשה אחת מול העין), עם ובלי, מפורקים, סטודיו
+  const cx = glasses.userData.lensX, fs = wide ? 1.25 : 1.05, zEye = wide ? 5.12 : 5.0;
+  const eye = pose(cx * fs, -.02, zEye, fs, 0, Math.PI);
+  const split = pose(cx * fs + (wide ? .62 : .5), -.02, wide ? 4.75 : 4.9, fs, 0, Math.PI + .1);
+  const gone = pose(cx * fs + 2.6, .1, 4.9, fs, 0, Math.PI + .5);
+  const apart = pose(0, wide ? -.08 : 0, 0, fit(wide ? .5 : .56), .3, -.62 + parts * .3);
+  const show = wide ? pose(-W * .2, 0, 0, fit(.5), .1 + pitch, .5 + yaw) : pose(0, .78, 0, fit(.8), .1 + pitch, .5 + yaw);
+  const wear = ramp(view, .03, .25), cmp = ramp(view, .62, .72), off = ramp(view, .88, 1);
+  let P;
+  if (view < .5) {
+    P = blend(resting, eye, wear);
+    // קודם מתרוממים ומסתובבים, ורק אז מתקרבים
+    P.q = resting.q.clone().slerp(eye.q, ramp(wear, .05, .75));
+    P.p.z = mix(resting.p.z, eye.p.z, wear ** 2.4); P.p.y += Math.sin(wear * Math.PI) * .25;
+  } else P = off > 0 ? blend(split, gone, off) : blend(eye, split, cmp);
+  if (partsIn > 0) { const g = ramp(partsIn, .25, 1), from = pose(W * .9, 1.2, 0, apart.s, .6, -1.8); P = g > 0 ? blend(from, apart, g) : P; }
+  if (studio > 0) P = blend(P, show, ramp(studio, .1, .95));
   const explode = ramp(parts, .08, .4) * (1 - ramp(parts, .82, 1));
 
-  if (!drag) { yaw += yawV; yawV *= Math.exp(-dt * 4); if (studio > .9 && !calm.matches) yaw += dt * .18; }
+  if (!drag) { yaw += yawV; yawV *= Math.exp(-dt * 4); if (studio > .9 && !calm.matches) yaw += dt * .15; }
   spin = Math.max(0, spin - dt * 1.5);
-  pivot.position.set(pose[0], pose[1], pose[2]); pivot.scale.setScalar(pose[3]);
-  pivot.rotation.set(pose[4], pose[5] + spin ** 2 * Math.PI * 1.2, 0);
-  pivot.visible = worn < .999;
+  pivot.position.copy(P.p); pivot.scale.setScalar(P.s); pivot.quaternion.copy(P.q);
+  pivot.position.y += spin ** 2 * .9; pivot.rotateY(spin ** 2 * Math.PI); pivot.visible = true;
   glasses.userData.explode(explode);
-  scene.environmentRotation.y = ride * 2 + Math.sin(t * .3) * .12;
 
-  // הרכיבה
-  const target = worn * (70 + 110 * ramp(ride, .25, .6) - 45 * ramp(ride, .6, .75));
-  kmh += (target - kmh) * (1 - Math.exp(-dt * 3));
-  uni.uDist.value += (calm.matches ? 0 : kmh / 3.6 * dt) + Math.abs(ride - lastRide) * 160; lastRide = ride;
-  const lean = Math.sin(clamp((ride - .45) / .4) * Math.PI) * worn;
-  uni.uCurve.value = lean * .0016; uni.uShift.value = lean * .22;
-  uni.uWear.value = worn;
-  uni.uDim.value = Math.max(.78 * partsIn * (1 - studio), .62 * studio);
-  const center = ramp(ride, 0, .2), portrait = wide ? 0 : 1;
-  uni.uSunDir.value.set(mix(wide ? -.37 * Math.min(1, camera.aspect / 1.78) : 0, 0, center) - lean * .12, mix(portrait ? .06 : .13, .15, center), -1);
-  uni.uSunR.value = mix(portrait ? .22 : .33, .2, center);
-  world.camera.rotation.z = -lean * .16;
-  world.camera.position.y = 1.35 + Math.sin(t * 23) * .004 * worn;
-  const ms = portrait ? .44 : 1;
-  world.moto.scale.setScalar(ms);
-  world.moto.position.set(0, mix(-1.3, portrait ? -.42 : -.43, ramp(worn, 0, 1)), -1);
-  world.moto.rotation.z = lean * .07; world.moto.visible = worn > .01;
-  world.moto.userData.dial(kmh, model.sun); world.update();
-
-  renderer.clear(); renderer.render(world.scene, world.camera);
-  renderer.clearDepth(); renderer.render(scene, camera);
+  // המבט על העמק
+  const worn = ramp(wear, .8, 1), after = ramp(partsIn, 0, .9), st = ramp(studio, 0, .9);
+  let y = mix(104, 112, wear); y = mix(y, 205, ramp(view, .27, .5)); y = mix(y, 86, ramp(view, .5, .74)); y = mix(y, 200, after); y = mix(y, 140, st);
+  let pt = mix(wide ? 7 : 3, 6, wear); pt = mix(pt, 34, after); pt = mix(pt, 6, st);
+  const fov = mix(mix(46, 58, wear), 50, after);
+  const u = back.u, bare = 1 - ramp(partsIn, 0, .5);
+  shared.uAdapt.value = worn * bare;
+  u.uGlare.value = (.12 + .75 * ramp(wear, .3, 1)) * bare;
+  u.uTop.value = mix(mix(.5, .12 + .25 * cmp, worn), .35, after); u.uShade.value = mix(0, .3, after) * (1 - st * .5);
+  u.uFoot.value = wide ? .25 * (1 - wear) : .82 * (1 - wear);
+  const blur = mix(.0032, 0, wear) + .012 * after + .012 * st;
+  gfx.draw(y + lookX * 9 + Math.sin(t * .12) * 1.2, pt, fov, blur);
 
   caps.forEach((c, i) => {
-    const a = .27 + i * .19, o = ramp(ride, a, a + .04) * (1 - ramp(ride, a + .15, a + .19));
+    const a = [.24, .45, .7][i], o = ramp(view, a, a + .04) * (1 - ramp(view, a + .15, a + .19));
     c.style.opacity = o; c.style.transform = calm.matches ? '' : `translateY(${(1 - o) * 24}px)`;
   });
 
@@ -247,16 +233,20 @@ function frame(now) {
   $('wires').style.opacity = vis;
   tags.forEach((g, i) => {
     g.style.opacity = vis; if (!vis) return;
-    glasses.userData.anchor(g.dataset.a, explode, P).project(camera);
-    const x = (P.x + 1) / 2 * innerWidth, y = (1 - P.y) / 2 * h;
-    const top = i < 2;
+    glasses.userData.anchor(g.dataset.a, explode, A).project(camera);
+    const x = (A.x + 1) / 2 * innerWidth, yy = (1 - A.y) / 2 * h, top = i < 2;
     const sx = g.offsetLeft + g.offsetWidth * .5, sy = top ? g.offsetTop + g.offsetHeight + 8 : g.offsetTop - 8;
-    wires[i].setAttribute('d', `M${sx} ${sy}L${x} ${y}m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0`);
+    wires[i].setAttribute('d', `M${sx} ${sy}L${x} ${yy}m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0`);
   });
 }
 
 // ---------- התחלה ----------
-if (gfx) for (const m of MODELS) thumbs[m.id] = gfx.snapshot(m, choice[m.id]);
-buildUI(); drawBag(); paint();
-if (gfx) { restore(); addEventListener('resize', resize); requestAnimationFrame(frame); }
-else caps.concat(tags).forEach(e => { e.style.opacity = 1; });
+for (const m of MODELS) thumbs[m.id] = `assets/${m.id}.jpg`;
+buildUI(); paint();
+try { gfx = await initGraphics(); } catch (e) { console.warn('התלת־ממד לא נטען', e); }
+if (gfx) {
+  restore(); addEventListener('resize', resize); requestAnimationFrame(frame); document.body.classList.add('ready');
+  const big = innerWidth * devicePixelRatio > 1000 && innerWidth > 760 && gfx.renderer.capabilities.maxTextureSize >= 8192;
+  loadPanorama(`assets/lago-${big ? '8k' : '4k'}.jpg`, gfx.renderer).then(() => document.body.classList.add('sharp')).catch(() => {});
+} else { $('gl').remove(); caps.concat(tags).forEach(e => { e.style.opacity = 1; }); }
+drawBag();

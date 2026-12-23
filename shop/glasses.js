@@ -2,6 +2,7 @@
 // החזית פונה ל-z+, הזרועות נמשכות ל-z-. חצי ימין נבנה פעם אחת ומשוכפל במראה.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lensMaterials } from './stage.js';
 
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -108,16 +109,30 @@ function acetateRim(outline, cx, bend) {
   return toCreasedNormals(g, .7);
 }
 
+// אצטט "קוניאק": כתמי צב בנפח החומר, לפי מיקום ולא לפי טקסטורה
+const TORT = `
+float th(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float tn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(th(i),th(i+vec3(1,0,0)),f.x),mix(th(i+vec3(0,1,0)),th(i+vec3(1,1,0)),f.x),f.y),mix(mix(th(i+vec3(0,0,1)),th(i+vec3(1,0,1)),f.x),mix(th(i+vec3(0,1,1)),th(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+
 export function createMaterials() {
+  const { tint, coat, depth } = lensMaterials();
+  const frame = new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .04, ior: 1.5, envMapIntensity: 1.35 });
+  const tort = { value: 0 };
+  frame.onBeforeCompile = s => {
+    s.uniforms.uTort = tort;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj; uniform float uTort;${TORT}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      if(uTort>0.){ float n=tn(vObj*vec3(7.,8.,5.))*.6+tn(vObj*17.)*.3+tn(vObj*41.)*.1;
+        diffuseColor.rgb=mix(vec3(.42,.13,.025),vec3(.018,.006,.003),smoothstep(.36,.54,n)); }`);
+  };
+  frame.userData.tort = tort;
   return {
-    frame: new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: .08 }),
-    lens: new THREE.MeshPhysicalMaterial({
-      metalness: .92, roughness: .04, transparent: true, opacity: .86, side: THREE.DoubleSide,
-      vertexColors: true, depthWrite: false, envMapIntensity: 1.5, iridescence: .35, iridescenceIOR: 1.6,
-    }),
-    tip: new THREE.MeshPhysicalMaterial({ color: '#0b0b0d', roughness: .35, clearcoat: .6 }),
-    pad: new THREE.MeshPhysicalMaterial({ color: '#e9dcd0', roughness: .25, transparent: true, opacity: .55 }),
-    screw: new THREE.MeshStandardMaterial({ color: '#d8d8dc', metalness: 1, roughness: .22 }),
+    frame, lens: tint, coat, lensDepth: depth,
+    tip: new THREE.MeshPhysicalMaterial({ color: '#0b0b0d', roughness: .32, clearcoat: .7, clearcoatRoughness: .1 }),
+    pad: new THREE.MeshPhysicalMaterial({ color: '#f0e7de', roughness: .18, transparent: true, opacity: .42, clearcoat: 1 }),
+    screw: new THREE.MeshStandardMaterial({ color: '#d8d8dc', metalness: 1, roughness: .2 }),
   };
 }
 
@@ -125,9 +140,12 @@ export function applyFinish(mats, frame, lens) {
   mats.frame.color.set(frame.color);
   mats.frame.metalness = frame.metal;
   mats.frame.roughness = frame.rough;
-  mats.lens.color.set(lens.color);
-  mats.lens.emissive.set(lens.color); mats.lens.emissiveIntensity = .14;
-  mats.lens.opacity = lens.opacity ?? .86;
+  mats.frame.clearcoat = frame.metal > .5 ? 0 : 1;
+  mats.frame.userData.tort.value = frame.tortoise ? 1 : 0;
+  const c = new THREE.Color(lens.through).convertLinearToSRGB(); // הכפלה נעשית בצבעי תצוגה
+  mats.lens.uniforms.uTint.value.set(c.r, c.g, c.b);
+  mats.coat.uniforms.uMirror.value.set(lens.mirror);
+  mats.coat.uniforms.uR0.value = lens.reflect;
 }
 
 // מחזיר Group עם userData.explode(0..1) ו-userData.anchors לתוויות
@@ -136,11 +154,18 @@ export function buildGlasses(kind, mats) {
   const part = (parent, dir) => {
     const g = new THREE.Group(); parent.add(g); moving.push([g, V(...dir)]); return g;
   };
-  const add = (g, geo, mat) => { const m = new THREE.Mesh(geo, mats[mat]); g.add(m); return m; };
+  const add = (g, geo, mat) => {
+    const m = new THREE.Mesh(geo, mats[mat]); m.name = mat; g.add(m); m.castShadow = m.receiveShadow = true;
+    if (mat === 'lens') {
+      m.renderOrder = 2; m.customDepthMaterial = mats.lensDepth;
+      const c = new THREE.Mesh(geo, mats.coat); c.name = 'coat'; c.renderOrder = 3; g.add(c);
+    }
+    return m;
+  };
   const bent = (x, y, z = 0) => V(x, y, z - s.bend * x * x);
 
   if (kind === 'shield') {
-    add(part(root, [0, 0, .75]), shieldLens(s.bend), 'lens').renderOrder = 2;
+    add(part(root, [0, 0, .75]), shieldLens(s.bend), 'lens');
     const xs = Array.from({ length: 25 }, (_, i) => -1.23 + 2.46 * i / 24);
     add(root, sweep(xs.map(x => bent(x, shieldTop(x), 0)), () => .09, () => .085, 120), 'frame');
     add(root, tube([bent(-.13, -.1, -.02), bent(-.07, .02, -.03), bent(0, .05, -.03), bent(.07, .02, -.03), bent(.13, -.1, -.02)], .028), 'tip');
@@ -149,8 +174,8 @@ export function buildGlasses(kind, mats) {
     if (s.acetate) {
       add(root, sweep([bent(-.17, y + .02, -.01), bent(-.09, y + .05, -.005), bent(0, y + .06, 0), bent(.09, y + .05, -.005), bent(.17, y + .02, -.01)], () => .085, () => .13), 'frame');
     } else {
-      add(root, tube([bent(-inner, y, 0), bent(-.09, y + .09, .03), bent(.09, y + .09, .03), bent(inner, y, 0)], .025), 'frame');
-      if (kind === 'aviator') add(root, tube([bent(-.4, .375), bent(-.15, .345, .02), bent(.15, .345, .02), bent(.4, .375)], .025), 'frame');
+      add(root, tube([bent(-inner, y, 0), bent(-.09, y + .09, .03), bent(.09, y + .09, .03), bent(inner, y, 0)], .02), 'frame');
+      if (kind === 'aviator') add(root, tube([bent(-.4, .375), bent(-.15, .345, .02), bent(.15, .345, .02), bent(.4, .375)], .018), 'frame');
     }
   }
 
@@ -158,8 +183,8 @@ export function buildGlasses(kind, mats) {
   if (kind !== 'shield') {
     const outline = sample(kind);
     if (s.acetate) add(right, acetateRim(outline, s.cx, s.bend), 'frame');
-    else add(right, tube(outline.map(p => bent(p.x + s.cx, p.y)), .024, true), 'frame');
-    add(part(right, [0, 0, .75]), lensGeometry(outline, s.cx, s.bend), 'lens').renderOrder = 2;
+    else add(right, tube(outline.map(p => bent(p.x + s.cx, p.y)), .019, true), 'frame');
+    add(part(right, [0, 0, .75]), lensGeometry(outline, s.cx, s.bend), 'lens');
   }
 
   // אפים
@@ -198,6 +223,7 @@ export function buildGlasses(kind, mats) {
   const dirs = { lens: V(0, 0, .75), frame: V(), hinge: V(.1, 0, -.28), arm: V(-.22, 0, -.65) };
   root.userData.explode = e => moving.forEach(([g, d]) => g.position.copy(d).multiplyScalar(e));
   root.userData.anchor = (name, e, out) => root.localToWorld(out.copy(dirs[name]).multiplyScalar(e).add(local[name]));
+  root.userData.lensX = kind === 'shield' ? .5 : s.cx;
   root.userData.dispose = () => root.traverse(o => o.geometry?.dispose());
   return root;
 }
