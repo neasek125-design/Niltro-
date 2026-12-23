@@ -52,14 +52,14 @@ class Stage {
     // הפינה השמאלית תמיד נשארת במסך, כדי שהספר לא ייחתך
     const x = kind === 'wide' ? 0 : (W - s.w * k) / 2, y = kind === 'tall' ? (H - s.h * k) * .1 : (H - s.h * k) / 2;
     this.pos = { x, y, k }; this.zoom(1);
-    this.leaf.style.transform = pinTo(300, 470, s.quad.map(([a, b]) => [a * s.w, b * s.h]));
+    this.leaf.style.transform = pinTo(600, 940, s.quad.map(([a, b]) => [a * s.w, b * s.h]));
     this.glow.style.left = s.flame[0] * 100 + '%'; this.glow.style.top = s.flame[1] * 100 + '%';
     this.draw(this.at);
   }
   corners() { const { x, y, k } = this.pos, s = this.shot; return s.quad.map(([a, b]) => [x + a * s.w * k, y + b * s.h * k]); }
-  zoom(z, q) { // התקרבות אל מרכז הדף
-    const { x, y, k } = this.pos, c = q ? [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2] : [0, 0];
-    this.el.style.cssText = `left:0;top:0;transform:translate(${c[0] + (x - c[0]) * z}px,${c[1] + (y - c[1]) * z}px) scale(${k * z})`;
+  zoom(z = 1, c = [0, 0], to = c) { // מגדיל פי z כך שהנקודה c נמצאת ב-to
+    const { x, y, k } = this.pos;
+    this.el.style.cssText = `left:0;top:0;transform:translate(${to[0] + (x - c[0]) * z}px,${to[1] + (y - c[1]) * z}px) scale(${k * z})`;
   }
   draw(p) { // p בין 0 ל-1
     this.at = p;

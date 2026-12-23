@@ -100,6 +100,7 @@
   <div class="stage" data-stage>
     <img src="assets/book-open.jpg" alt="" loading="lazy">
     <canvas aria-hidden="true"></canvas>
+    <img class="sharp" id="sharp" alt="">
     <i class="glow" aria-hidden="true"></i>
     <div class="leaf" id="leaf"></div>
   </div>
@@ -109,17 +110,17 @@
     <h2 id="rTitle" tabindex="-1">הרבי עונה לך</h2>
     <p id="ref"></p>
     <div class="acts">
-      <button type="button" class="btn" id="read"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="13.5" cy="13.5" r="9"/><path d="M20.2 20.2 28 28M9.8 13.5h7.4M13.5 9.8v7.4"/></svg>הגדלת הדף וקריאה</button>
+      <button type="button" class="btn" id="read"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="13.5" cy="13.5" r="9"/><path d="M20.2 20.2 28 28M9.8 13.5h7.4M13.5 9.8v7.4"/></svg>להתקרב אל הדף</button>
       <a class="btn line" id="send" target="_blank" rel="noopener">שלחי להודיה לפיענוח אישי</a>
     </div>
     <label class="check" for="attach"><input type="checkbox" id="attach"> לצרף להודעה גם את השמות ואת השאלה שלי</label>
     <button type="button" class="plain" id="close">חזרה לאתר</button>
   </div>
-  <section id="reader" aria-labelledby="readRef" hidden>
-    <div class="bar"><b id="readRef"></b><span id="zoom" hidden><button type="button" data-z="-1" aria-label="הקטנה">−</button><button type="button" data-z="1" aria-label="הגדלה">+</button></span><button type="button" id="back">סגירה</button></div>
-    <div id="sheet" tabindex="0" aria-label="הדף מתוך הספר"></div>
-    <p>הדף לא מופיע כאן? <a class="btn" id="out" target="_blank" rel="noopener">לפתיחת הדף ב־HebrewBooks</a></p>
-  </section>
+  <div id="near" role="group" aria-label="הדף מקרוב" hidden>
+    <button type="button" id="back">חזרה</button>
+    <button type="button" data-z="1" aria-label="הגדלה">+</button><button type="button" data-z="-1" aria-label="הקטנה">−</button>
+    <a class="btn" id="out" target="_blank" rel="noopener">לקריאת המכתב</a>
+  </div>
 </dialog>
 <script src="motion.js"></script>
 <script src="site.js"></script>
