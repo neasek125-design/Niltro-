@@ -25,6 +25,7 @@ await build({
 const css = join(root, "out/_next/static/chunks");
 writeFileSync(join(out, "site.css"), readdirSync(css).filter((f) => f.endsWith(".css")).map((f) => readFileSync(join(css, f), "utf8")).join("\n").replaceAll("/fonts/", "fonts/"));
 for (const d of ["fonts", "models", "shots", "tex"]) { rmSync(join(out, d), { recursive: true, force: true }); cpSync(join(root, "public", d), join(out, d), { recursive: true }); }
+for (const f of readdirSync(join(out, "models"))) { const p = join(out, "models", f); writeFileSync(p.replace(".glb", ".json"), JSON.stringify([readFileSync(p).toString("base64")])); rmSync(p); }
 writeFileSync(join(out, "index.html"), `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
