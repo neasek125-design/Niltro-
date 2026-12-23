@@ -23,17 +23,30 @@
   <nav aria-label="ראשי"><a href="#about">מה זה?</a><a href="#prices">מחירון</a><a class="wa" data-wa="שלום הודיה, אשמח לשמוע פרטים על פתיחת אגרות קודש">וואטסאפ</a></nav>
 </header>
 
+<canvas id="air" aria-hidden="true"></canvas>
 <main id="top">
-  <section class="hero">
-    <picture>
-      <source media="(max-width: 760px)" srcset="assets/hero-tall.jpg" width="900" height="1600">
-      <img class="bg" src="assets/hero-wide.jpg" width="1920" height="1080" alt="ספר אגרות קודש סגור על שולחן עץ, לצד נר דולק" fetchpriority="high">
-    </picture>
-    <div class="lead">
-      <h1>הודיה</h1>
-      <p class="sub">פתיחת אגרות קודש</p>
-      <p>הכוונה אישית, אור ועצה מהרבי, דרך קדושת האגרות. כאן תמצאי מענה לשאלות הלב.</p>
-      <a class="btn" href="#open">פתחי את האגרות</a>
+  <section class="hero" id="story">
+    <div class="pin">
+      <div class="stage" data-stage>
+        <picture>
+          <source media="(max-aspect-ratio: 1/1)" srcset="assets/hero-tall.jpg" width="900" height="1600">
+          <img src="assets/hero-wide.jpg" width="1920" height="1080" alt="ספר אגרות קודש על שולחן עץ, לצד נר דולק" fetchpriority="high">
+        </picture>
+        <canvas aria-hidden="true"></canvas>
+        <i class="glow" aria-hidden="true"></i>
+        <div class="leaf" aria-hidden="true"><b>הודיה</b><span>פתיחת אגרות קודש</span><em>כאן תמצאי מענה<br>לשאלות הלב</em></div>
+      </div>
+      <div class="shade"></div>
+      <div class="lead cap">
+        <h1>הודיה</h1>
+        <p class="sub">פתיחת אגרות קודש</p>
+        <p>הכוונה אישית, אור ועצה מהרבי, דרך קדושת האגרות. כאן תמצאי מענה לשאלות הלב.</p>
+        <a class="btn" href="#open">פתחי את האגרות</a>
+      </div>
+      <div class="cap step"><h2>שואלת</h2><p>שם, שם האם ומה שיש לך על הלב.</p></div>
+      <div class="cap step"><h2>פותחת</h2><p>הספר נפתח בדף אחד מתוך הכרכים.</p></div>
+      <div class="cap step"><h2>מבינה</h2><p>שולחת להודיה את הדף ומקבלת פיענוח אישי.</p></div>
+      <i class="track" aria-hidden="true"></i>
     </div>
   </section>
 
@@ -42,7 +55,7 @@
       <img data-rebbe alt="כ״ק אדמו״ר מליובאוויטש" width="500" height="600">
       <figcaption>כ״ק אדמו״ר מליובאוויטש זי״ע</figcaption>
     </figure>
-    <div>
+    <div class="fill">
       <h2>מה זה אגרות קודש?</h2>
       <p><strong>אגרות קודש</strong> הן אוסף מכתביו הקדושים של הרבי מליובאוויטש: מכתבים שנכתבו לאנשים מכל קצוות העולם, מלאי חכמה, ברכות והדרכה.</p>
       <p><strong>פתיחת אגרות קודש</strong> היא מנהג מקובל שבו שואלים שאלה לרבי, פותחים את הספר בצורה ספונטנית, והמכתב שנפתח נחשב לתשובה אישית ומכוונת לשואל. אלפי אנשים ברחבי העולם מדווחים על סיוע, הכוונה ונסים שקרו להם בעקבות הפתיחה.</p>
@@ -64,11 +77,6 @@
         <p class="note">מה שכתבת נשאר במכשיר שלך ולא נשלח לאף אחד.</p>
       </form>
     </div>
-    <ol class="steps">
-      <li><b>שואלת</b>שם, שם האם ומה שיש לך על הלב.</li>
-      <li><b>פותחת</b>הספר נפתח בדף אחד מתוך הכרכים.</li>
-      <li><b>מבינה</b>שולחת להודיה את הדף ומקבלת פיענוח אישי.</li>
-    </ol>
     <p class="yechi">מכריזים ״יחי אדוננו מורנו ורבינו מלך המשיח לעולם ועד״<br>לקבלת מלכותו וזירוז התגלותו של הרבי שליט״א מלך המשיח.</p>
   </section>
 
@@ -89,20 +97,31 @@
 <footer><p>© הודיה – פתיחת אגרות קודש. כל הזכויות שמורות.</p><p>צילום הרבי: מרדכי ברון, ויקישיתוף (CC BY)</p></footer>
 
 <dialog id="result" aria-labelledby="rTitle">
-  <video id="film" muted playsinline preload="none" poster="assets/book-closed.jpg" width="640" height="640" aria-hidden="true"><source src="assets/book.mp4" type="video/mp4"></video>
+  <div class="stage" data-stage>
+    <img src="assets/book-open.jpg" alt="" loading="lazy">
+    <canvas aria-hidden="true"></canvas>
+    <i class="glow" aria-hidden="true"></i>
+    <div class="leaf" id="leaf"></div>
+  </div>
+  <button type="button" id="lens" aria-label="הגדלת הדף שיצא" hidden><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="13.5" cy="13.5" r="9"/><path d="M20.2 20.2 28 28M9.8 13.5h7.4M13.5 9.8v7.4"/></svg></button>
   <p id="wait" role="status"></p>
   <div id="answer" hidden>
     <h2 id="rTitle" tabindex="-1">הרבי עונה לך</h2>
     <p id="ref"></p>
     <div class="acts">
-      <a class="btn" id="read" target="_blank" rel="noopener">לקריאת הדף בספר</a>
+      <button type="button" class="btn" id="read"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="13.5" cy="13.5" r="9"/><path d="M20.2 20.2 28 28M9.8 13.5h7.4M13.5 9.8v7.4"/></svg>הגדלת הדף וקריאה</button>
       <a class="btn line" id="send" target="_blank" rel="noopener">שלחי להודיה לפיענוח אישי</a>
     </div>
     <label class="check" for="attach"><input type="checkbox" id="attach"> לצרף להודעה גם את השמות ואת השאלה שלי</label>
-    <div id="page"></div>
     <button type="button" class="plain" id="close">חזרה לאתר</button>
   </div>
+  <section id="reader" aria-labelledby="readRef" hidden>
+    <div class="bar"><b id="readRef"></b><span id="zoom" hidden><button type="button" data-z="-1" aria-label="הקטנה">−</button><button type="button" data-z="1" aria-label="הגדלה">+</button></span><button type="button" id="back">סגירה</button></div>
+    <div id="sheet" tabindex="0" aria-label="הדף מתוך הספר"></div>
+    <p>הדף לא מופיע? <a id="out" target="_blank" rel="noopener">לפתיחה באתר HebrewBooks</a></p>
+  </section>
 </dialog>
+<script src="motion.js"></script>
 <script src="site.js"></script>
 </body>
 </html>
