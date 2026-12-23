@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { day, fmt, price } from "@/lib/i18n";
 import { drops, shot, type Product } from "@/lib/products";
 import { downloadIcs, dropAt, isLocked, nextDrop } from "@/lib/drop";
-import { keyPose, live, portrait, setPose, useStage } from "@/lib/stage";
+import { EMBED, keyPose, live, portrait, setPose, useStage } from "@/lib/stage";
 import { useSection } from "@/lib/useSection";
 import { setWorld } from "@/lib/world";
 import { Countdown } from "@/components/Countdown";
@@ -27,7 +27,7 @@ function Release({ p, flip }: { p: Product; flip: boolean }) {
           <h2 id={p.slug} className="d d-l"><span className="block"><span className="lat">{p.silhouette.name}</span></span>{p.colour[lang]}</h2>
           <p className="font-semibold num">{fmt(t.drops.pairs, { n: p.edition! })}, {price(p.price, lang)}. {locked ? fmt(t.drops.locked, { d: day(p.released, lang) }) : t.drops.live}</p>
           <p className="max-md:hidden">{t.drops.unlocked}</p>
-          <div className="flex flex-wrap items-center gap-3 mt-1"><TLink href={`/${lang}/shoe/${p.slug}/`} to={p.world} className="btn">{t.drops.see}</TLink>{locked && <button type="button" className="btn ghost" onClick={() => downloadIcs(p, `NEITHER ${p.silhouette.name} ${p.colour[lang]}`, `${location.origin}/${lang}/shoe/${p.slug}/`)}>{t.drops.ics}</button>}<Save slug={p.slug} /></div>
+          <div className="flex flex-wrap items-center gap-3 mt-1"><TLink href={`/${lang}/shoe/${p.slug}/`} to={p.world} className="btn">{t.drops.see}</TLink>{locked && !EMBED && <button type="button" className="btn ghost" onClick={() => downloadIcs(p, `NEITHER ${p.silhouette.name} ${p.colour[lang]}`, `${location.origin}/${lang}/shoe/${p.slug}/`)}>{t.drops.ics}</button>}<Save slug={p.slug} /></div>
         </div>
       </div>
     </section>

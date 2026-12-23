@@ -62,3 +62,6 @@ export function keyPose(p: number, stops: [number, Partial<Pose>][]): Partial<Po
 }
 export const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const portrait = () => typeof innerWidth !== "undefined" && innerWidth < 820;
+
+/** true in the one-page preview (scripts/embed), where downloads, motion sensors and deep links are blocked by the host */
+export const EMBED = process.env.NEXT_PUBLIC_EMBED === "1";

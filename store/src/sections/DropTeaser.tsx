@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { day, fmt, price } from "@/lib/i18n";
 import { drops, type Product } from "@/lib/products";
 import { downloadIcs, dropAt, nextDrop } from "@/lib/drop";
-import { ease, reduced, seg, setPose } from "@/lib/stage";
+import { EMBED, ease, reduced, seg, setPose } from "@/lib/stage";
 import { useSection } from "@/lib/useSection";
 import { setWorld } from "@/lib/world";
 import { Countdown } from "@/components/Countdown";
@@ -36,7 +36,7 @@ export function DropTeaser() {
             <div><p className="font-semibold mb-3 text-[19px]">{live ? t.drops.live : t.drops.next}: <span dir="ltr">{p.silhouette.name}</span> {p.colour[lang]}, {live ? price(p.price, lang) : day(p.released, lang)}, {fmt(t.drops.pairs, { n: p.edition! })}</p>
               {!live && <Countdown to={dropAt(p)} small onDone={refresh} />}</div>
             <div className="flex gap-3 flex-wrap md:justify-end">
-              {!live && <button type="button" className="btn ghost" onClick={() => downloadIcs(p, `NEITHER ${p.silhouette.name} ${p.colour[lang]}`, `${location.origin}/${lang}/shoe/${p.slug}/`)}>{t.drops.ics}</button>}
+              {!live && !EMBED && <button type="button" className="btn ghost" onClick={() => downloadIcs(p, `NEITHER ${p.silhouette.name} ${p.colour[lang]}`, `${location.origin}/${lang}/shoe/${p.slug}/`)}>{t.drops.ics}</button>}
               <TLink href={`/${lang}/drops/`} className="btn">{t.drops.title}</TLink>
             </div>
           </div>

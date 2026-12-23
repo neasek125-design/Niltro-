@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { bySlug } from "@/lib/products";
 import { air, thud } from "@/lib/sound";
-import { ease, keyPose, live, portrait, reduced, seg, setPose, useStage } from "@/lib/stage";
+import { EMBED, ease, keyPose, live, portrait, reduced, seg, setPose, useStage } from "@/lib/stage";
 import { useShop } from "@/lib/store";
 import { gsap, useSection } from "@/lib/useSection";
 import { setWorld } from "@/lib/world";
@@ -43,7 +43,7 @@ export function Hero() {
 
   useEffect(() => {
     const D = window.DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
-    setNeedTilt(!!D?.requestPermission);
+    setNeedTilt(!EMBED && !!D?.requestPermission);
   }, []);
 
   // letters: rise in after the loader, spread on scroll, come loose while held, get crushed on landing

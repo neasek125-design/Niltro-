@@ -6,7 +6,7 @@ import { day, fmt, price } from "@/lib/i18n";
 import { applyBuild, buildZones, bySlug, decodeBuild, dyes, encodeBuild, products, shot, zoneHex, type Build } from "@/lib/products";
 import { isLocked } from "@/lib/drop";
 import { flyLive } from "@/lib/fly";
-import { keyPose, live, portrait, setPose, useStage, type Pose } from "@/lib/stage";
+import { EMBED, keyPose, live, portrait, setPose, useStage, type Pose } from "@/lib/stage";
 import { tick } from "@/lib/sound";
 import { useShop, useUI } from "@/lib/store";
 import { gsap, useSection } from "@/lib/useSection";
@@ -140,7 +140,7 @@ export function ProductView({ slug }: { slug: string }) {
             </div>
             <div className="flex flex-wrap items-center gap-x-6 min-h-[44px]">
               <span className="font-semibold">{t.product.zones[zone]}: {build[zone] ? dyes.find((d) => d.id === build[zone])!.name[lang] : p.colour[lang]}</span>
-              {custom && <><button type="button" className="min-h-[44px] underline underline-offset-4" onClick={() => setBuild({})}>{t.product.factory}</button><button type="button" className="min-h-[44px] underline underline-offset-4" onClick={share}>{note || t.product.share}</button></>}
+              {custom && <><button type="button" className="min-h-[44px] underline underline-offset-4" onClick={() => setBuild({})}>{t.product.factory}</button>{!EMBED && <button type="button" className="min-h-[44px] underline underline-offset-4" onClick={share}>{note || t.product.share}</button>}</>}
               <span role="status" className="sr-only">{note}</span>
             </div>
           </div>
