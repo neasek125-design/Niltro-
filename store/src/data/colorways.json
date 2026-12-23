@@ -1,0 +1,280 @@
+{
+ "derive": {
+  "overlay": "upper",
+  "eyestay": "overlay",
+  "counter": "overlay",
+  "mark": "midsole",
+  "strap": "eyestay",
+  "midsole2": "midsole",
+  "outsole": "midsole2",
+  "plate": "outsole",
+  "tongue": "upper",
+  "lining": "tongue",
+  "insole": "lining",
+  "laces": "upper",
+  "stitch": "overlay",
+  "eyelet": "laces",
+  "aglet": "plate",
+  "pull": "plate",
+  "label": "pull"
+ },
+ "colorways": {
+  "interval-flare": {
+   "shoe": "interval",
+   "world": "#a9c0ce",
+   "pal": {
+    "upper": "#d63a1c",
+    "overlay": "#c23015",
+    "eyestay": "#ece8df",
+    "counter": "#efece4",
+    "mark": "#f3f0e9",
+    "midsole": "#f3f0e8",
+    "midsole2": "#e9e5da",
+    "outsole": "#1c1c20",
+    "plate": "#d63a1c",
+    "tongue": "#cb3518",
+    "lining": "#232328",
+    "laces": "#f5f2ec",
+    "stitch": "#f2c4b4",
+    "eyelet": "#cfcfcf",
+    "pull": "#1c1c20"
+   }
+  },
+  "interval-salt": {
+   "shoe": "interval",
+   "world": "#e2c3bd",
+   "pal": {
+    "upper": "#eceae5",
+    "overlay": "#dddad3",
+    "eyestay": "#e4e1da",
+    "counter": "#f4f3ef",
+    "mark": "#c7d3d8",
+    "midsole": "#f4f2ed",
+    "midsole2": "#e8e5de",
+    "outsole": "#cfcac0",
+    "plate": "#7fb3c9",
+    "tongue": "#e6e3dc",
+    "lining": "#cfd8dc",
+    "laces": "#f7f6f2",
+    "stitch": "#c9c5bb",
+    "eyelet": "#d8d8d8",
+    "pull": "#7fb3c9",
+    "label": "#e8e5de"
+   }
+  },
+  "interval-tar": {
+   "shoe": "interval",
+   "world": "#6b1522",
+   "pal": {
+    "upper": "#1b1a1d",
+    "overlay": "#232125",
+    "eyestay": "#141315",
+    "counter": "#19181a",
+    "mark": "#8e1d2c",
+    "midsole": "#1d1c1f",
+    "midsole2": "#232226",
+    "outsole": "#100f11",
+    "plate": "#b01f33",
+    "tongue": "#1b1a1d",
+    "lining": "#7a1826",
+    "laces": "#1a191b",
+    "stitch": "#8e1d2c",
+    "eyelet": "#3a393c",
+    "pull": "#8e1d2c"
+   }
+  },
+  "idle-chalk": {
+   "shoe": "idle",
+   "world": "#0e4a3a",
+   "pal": {
+    "upper": "#efede7",
+    "overlay": "#e6e3da",
+    "eyestay": "#e9e6de",
+    "counter": "#0f5a45",
+    "mark": "#0f5a45",
+    "midsole": "#f1eee6",
+    "midsole2": "#f1eee6",
+    "outsole": "#b98352",
+    "plate": "#0f5a45",
+    "tongue": "#ebe8e0",
+    "lining": "#d9d4c6",
+    "laces": "#f6f4ef",
+    "stitch": "#cfc9ba",
+    "eyelet": "#d8d5cc",
+    "pull": "#0f5a45"
+   }
+  },
+  "idle-lichen": {
+   "shoe": "idle",
+   "world": "#c5c65a",
+   "pal": {
+    "upper": "#5f6640",
+    "overlay": "#4d5434",
+    "eyestay": "#565d3a",
+    "counter": "#4d5434",
+    "mark": "#d9d8a4",
+    "midsole": "#e8e4cf",
+    "midsole2": "#ddd8c0",
+    "outsole": "#4a4f33",
+    "plate": "#c5c65a",
+    "tongue": "#5f6640",
+    "lining": "#3c4129",
+    "laces": "#d9d8a4",
+    "stitch": "#a7aa74",
+    "eyelet": "#3c4129",
+    "pull": "#3c4129"
+   }
+  },
+  "idle-brick": {
+   "shoe": "idle",
+   "world": "#e5a39c",
+   "pal": {
+    "upper": "#7c2430",
+    "overlay": "#8f2e3a",
+    "eyestay": "#6d1e29",
+    "counter": "#6d1e29",
+    "mark": "#eab4ae",
+    "midsole": "#f0dcd4",
+    "midsole2": "#eccfc6",
+    "outsole": "#7c2430",
+    "plate": "#eab4ae",
+    "tongue": "#7c2430",
+    "lining": "#e5a39c",
+    "laces": "#eab4ae",
+    "stitch": "#d88f88",
+    "eyelet": "#c9a29a",
+    "pull": "#e5a39c",
+    "label": "#7c2430"
+   }
+  },
+  "apogee-cobalt": {
+   "shoe": "apogee",
+   "world": "#2a49cf",
+   "pal": {
+    "upper": "#2342c4",
+    "overlay": "#1d38ab",
+    "eyestay": "#1f3cb8",
+    "counter": "#1d38ab",
+    "strap": "#eceef2",
+    "mark": "#eceef2",
+    "midsole": "#f0f1f3",
+    "midsole2": "#e2e5ec",
+    "outsole": "#1b2f8a",
+    "plate": "#ff6a2b",
+    "tongue": "#2342c4",
+    "lining": "#141f55",
+    "laces": "#eceef2",
+    "stitch": "#7f93ea",
+    "eyelet": "#dfe2ea",
+    "pull": "#ff6a2b"
+   }
+  },
+  "apogee-bone": {
+   "shoe": "apogee",
+   "world": "#93603f",
+   "pal": {
+    "upper": "#e0d3bd",
+    "overlay": "#b07b50",
+    "eyestay": "#d8c9b0",
+    "counter": "#a87148",
+    "strap": "#a87148",
+    "mark": "#6f4528",
+    "midsole": "#ece2d0",
+    "midsole2": "#e3d6c0",
+    "outsole": "#8c5a38",
+    "plate": "#6f4528",
+    "tongue": "#e0d3bd",
+    "lining": "#b07b50",
+    "laces": "#efe6d6",
+    "stitch": "#f1e7d5",
+    "eyelet": "#b9925a",
+    "pull": "#6f4528"
+   }
+  },
+  "apogee-ink": {
+   "shoe": "apogee",
+   "world": "#b7a6d4",
+   "pal": {
+    "upper": "#1c1b22",
+    "overlay": "#26242e",
+    "eyestay": "#18171d",
+    "counter": "#18171d",
+    "strap": "#b7a6d4",
+    "mark": "#b7a6d4",
+    "midsole": "#25232c",
+    "midsole2": "#b7a6d4",
+    "outsole": "#18171d",
+    "plate": "#e9e3f5",
+    "tongue": "#1c1b22",
+    "lining": "#b7a6d4",
+    "laces": "#1c1b22",
+    "stitch": "#8f7fb0",
+    "eyelet": "#8f8a9c",
+    "pull": "#b7a6d4"
+   }
+  },
+  "scree-khamsin": {
+   "shoe": "scree",
+   "world": "#d8982c",
+   "pal": {
+    "upper": "#c9a467",
+    "overlay": "#3a2f25",
+    "eyestay": "#4a3c2e",
+    "counter": "#3a2f25",
+    "mark": "#f0dfba",
+    "midsole": "#e9d8b4",
+    "midsole2": "#dcc79c",
+    "outsole": "#2b231b",
+    "plate": "#d8571c",
+    "tongue": "#c9a467",
+    "lining": "#3a2f25",
+    "laces": "#e9d8b4",
+    "stitch": "#8c7450",
+    "eyelet": "#8c7450",
+    "pull": "#d8571c"
+   }
+  },
+  "scree-fern": {
+   "shoe": "scree",
+   "world": "#e3b2bf",
+   "pal": {
+    "upper": "#1f5a3c",
+    "overlay": "#143d29",
+    "eyestay": "#e3b2bf",
+    "counter": "#143d29",
+    "mark": "#e3b2bf",
+    "midsole": "#eee6de",
+    "midsole2": "#1f5a3c",
+    "outsole": "#12301f",
+    "plate": "#ee6a34",
+    "tongue": "#1f5a3c",
+    "lining": "#12301f",
+    "laces": "#f0dcd9",
+    "stitch": "#c78f9d",
+    "eyelet": "#c9c9c9",
+    "pull": "#ee6a34"
+   }
+  },
+  "scree-glacier": {
+   "shoe": "scree",
+   "world": "#3d5a69",
+   "pal": {
+    "upper": "#b9ccd3",
+    "overlay": "#8fa9b4",
+    "eyestay": "#e6edef",
+    "counter": "#dfe8eb",
+    "mark": "#e0432a",
+    "midsole": "#edf1f2",
+    "midsole2": "#c8d6db",
+    "outsole": "#2b3f4a",
+    "plate": "#e0432a",
+    "tongue": "#b9ccd3",
+    "lining": "#2b3f4a",
+    "laces": "#edf1f2",
+    "stitch": "#7d97a2",
+    "eyelet": "#d5dadd",
+    "pull": "#e0432a"
+   }
+  }
+ }
+}
