@@ -11,6 +11,7 @@ import { planCity, cityBlend, inCity, lotLift, hitBuilding, pushOutOfBuildings, 
 import { Vehicles } from './vehicles.js';
 import { loadTextures } from './textures.js';
 import { loadFace, makeCharacter } from './character.js';
+import * as menu from './menu.js';
 let character = null, thirdPerson = true;
 let TEX = {};
 
@@ -139,7 +140,7 @@ function isBlocked(x, z, r) {
 
 // ---------------------------------------------------------------- loading UI
 const $ = (id) => document.getElementById(id);
-const setLoad = (p) => { $('loadPct').textContent = Math.round(p * 100) + '%'; };
+const setLoad = menu.setProgress;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 // ---------------------------------------------------------------- renderer
@@ -152,7 +153,9 @@ $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xbcd0e0, 0.00085);
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.25, 7000);
+const GAME_FOV = 70;
+const setFov = (f) => { camera.fov = f; camera.updateProjectionMatrix(); };
+const camera = new THREE.PerspectiveCamera(GAME_FOV, innerWidth / innerHeight, 0.25, 7000);
 camera.rotation.order = 'YXZ';
 
 let pixelRatio = 1;
@@ -694,7 +697,7 @@ function buildCrystals() {
     const beam = new THREE.Mesh(beamGeo, bm); beam.position.y = -1.5; g.add(beam);
     const light = new THREE.PointLight(st.color, 0, 30, 2); light.position.y = 0.5; g.add(light);
     g.position.set(x, h + 1.8, z);
-    g.userData = { base: h + 1.8, light, core, collected: false, phase: rand() * 6, stone: idx };
+    g.userData = { base: h + 1.8, beam, light, core, collected: false, phase: rand() * 6, stone: idx };
     scene.add(g); crystals.push(g);
   });
   $('crystalTotal').textContent = crystals.length;
@@ -725,7 +728,8 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---------------------------------------------------------------- day / night
-let timeOfDay = 9.5; // hours
+const START_TIME = 9.5, MENU_TIME = 21; // the opening shot is at night, the game starts in the morning
+let timeOfDay = MENU_TIME; // hours
 const sunDir = new THREE.Vector3();
 const moonDir = new THREE.Vector3();
 let lastEnvUpdate = -999, lastEnvSunY = 99;
@@ -1166,20 +1170,50 @@ function updateCrystals(dt, t) {
 // ---------------------------------------------------------------- game flow
 function pause() {
   running = false;
-  $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
-  $('startBtn').textContent = 'המשך';
+  menu.showPaused(owned); $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
 }
 function resume() {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
-  $('menu').classList.add('hidden'); $('win').classList.add('hidden'); $('hud').classList.remove('hidden');
+  if (flying) return;
+  menu.hideMenu(!started); $('win').classList.add('hidden');
   if (isTouch) {
-    $('touch').classList.remove('hidden');
     try { const r = document.documentElement.requestFullscreen?.(); if (r) r.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch {}
   }
   else renderer.domElement.requestPointerLock();
   if (!started) {
-    started = true; startTime = performance.now();
+    started = true;
     player.pos.copy(spawn); player.yaw = spawnYaw ?? Math.atan2(spawn.x, spawn.z);
+    if (menu.reducedMotion()) { timeOfDay = START_TIME; updateSky(true); play(); } else flyToPlayer();
+  } else play();
+}
+// from the opening shot, over the roofs, down to the player, while the clock runs from night to morning
+let flying = false;
+const flyFrom = new THREE.Vector3(), flyQ = new THREE.Quaternion(), flyTo = new THREE.Vector3(), flyToQ = new THREE.Quaternion();
+function flyToPlayer() {
+  flying = true;
+  flyFrom.copy(camera.position); flyQ.copy(camera.quaternion);
+  const fov0 = camera.fov;
+  let locked = false;
+  const roof = city.h + 110; // clears the tallest towers
+  menu.flight((k) => {
+    locked ||= !!document.pointerLockElement;
+    timeOfDay = lerp(MENU_TIME, START_TIME, k);
+    placeCamera(0);
+    flyTo.copy(camera.position); flyToQ.copy(camera.quaternion);
+    camera.position.lerpVectors(flyFrom, flyTo, k);
+    camera.position.y += Math.sin(k * Math.PI) * roof;
+    camera.quaternion.slerpQuaternions(flyQ, flyToQ, k);
+    setFov(lerp(fov0, GAME_FOV, k));
+  }, () => {
+    flying = false; timeOfDay = START_TIME; setFov(GAME_FOV); updateSky(true);
+    if (locked && !document.pointerLockElement) { startTime = performance.now(); pause(); } else play();
+  });
+}
+function play() {
+  $('hud').classList.remove('hidden');
+  if (isTouch) $('touch').classList.remove('hidden');
+  if (!startTime) {
+    startTime = performance.now(); setFov(GAME_FOV);
     setTimeout(() => toast('מצא את 6 אבני הכוח! לכל אבן יש כוח משלה. עקוב אחרי קרני האור הצבעוניות', 5000), 600);
   }
   running = true;
@@ -1292,6 +1326,85 @@ function updatePowers(dt) {
   if (aura) aura.intensity = 5 + Math.sin(performance.now() * 0.006) * 2;
 }
 
+// ---------------------------------------------------------------- opening shot
+// The world is different every time, so look for a spot low over open water with a clear view of the city.
+let menuShot = null, beamAspect = 0;
+function findMenuShot() {
+  const Y = 9;
+  let best = null;
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+    for (let r = city.half + 70; r < SIZE * 0.62; r += 20) {
+      const x = city.x + cx * r, z = city.z + cz * r;
+      // open water all around the camera, including where it drifts
+      let clear = true;
+      for (let k = 0; k < 8 && clear; k++) for (const d of [25, 60]) {
+        if (getHeight(x + Math.cos(k * 0.785) * d, z + Math.sin(k * 0.785) * d) > (d === 25 ? -0.5 : 3)) { clear = false; break; }
+      }
+      if (!clear) continue;
+      // nothing between the camera and the lower floors, and as much water as possible in front
+      let lowest = Infinity, wet = 0;
+      for (let d = 30; d < r - city.half * 0.9; d += 15) {
+        const h = getHeight(x - cx * d, z - cz * d);
+        if (h < WATER) wet += 15;
+        lowest = Math.min(lowest, lerp(Y, city.h + 22, d / r) - h);
+      }
+      const score = Math.min(wet, 140) - Math.abs(r - 430) * 0.45 + Math.min(lowest, 0) * 12 + cx * 25;
+      if (!best || score > best.score) best = { score, a, r, y: Y, lowest };
+    }
+  }
+  // no good spot over water: look down at the city from above
+  menuShot = best && best.lowest > -6 ? best : { a: 0.6, r: city.half + 150, y: null };
+}
+function placeMenuCamera() {
+  const s = menuShot, a = s.a + (menu.reducedMotion() ? 0 : Math.sin(elapsed * 0.08) * 0.035);
+  const x = city.x + Math.cos(a) * s.r, z = city.z + Math.sin(a) * s.r;
+  const wide = camera.aspect > 1;
+  camera.position.set(x, s.y ?? Math.max(getHeight(x, z), city.h) + 75, z);
+  camera.lookAt(city.x, city.h + (s.y ? (wide ? 34 : 10) : 20), city.z);
+  // wide enough to hold the skyline; on wide screens the city sits left of the title
+  const half = Math.atan((city.half * (wide ? 1.5 : 0.62)) / s.r);
+  const fov = Math.min(75, Math.max(30, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) / camera.aspect))));
+  const refit = fov !== camera.fov || camera.aspect !== beamAspect;
+  if (refit) setFov(fov);
+  if (wide) camera.rotation.y -= Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * camera.aspect) * 0.32;
+  if (refit) { beamAspect = camera.aspect; placeMenuBeams(); }
+}
+// One beam above each stone on the screen. The real ones stay hidden until the game starts,
+// so the opening shot doesn't give away where the stones are.
+let menuBeams = [], litBeam = -1;
+const highlightBeam = (i) => { litBeam = i; };
+function buildMenuBeams() {
+  menuBeams = crystals.map((c) => {
+    const src = c.userData.beam, m = src.material.clone();
+    beamMats.push(m); src.visible = false;
+    const b = new THREE.Mesh(src.geometry, m); b.scale.set(2, 1, 2);
+    scene.add(b); return b;
+  });
+}
+function placeMenuBeams() {
+  const depth = menuShot.r - city.half * 0.75;
+  const yaw = camera.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const hw = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * depth;
+  menu.gemCentres().forEach((u, i) => {
+    const off = (u * 2 - 1) * hw;
+    const x = camera.position.x + fx * depth - fz * off, z = camera.position.z + fz * depth + fx * off;
+    menuBeams[i].position.set(x, Math.max(getHeight(x, z), WATER) - 2, z);
+  });
+}
+function updateMenuBeams(dt) {
+  if (!menuBeams.length) return;
+  const k = Math.min(1, dt * 6);
+  menuBeams.forEach((b, i) => {
+    const w = started ? 0.01 : i === litBeam ? 6 : 2;
+    b.scale.x = b.scale.z = lerp(b.scale.x, w, k);
+  });
+  if (!started || menuBeams[0].scale.x > 0.05) return;
+  for (const b of menuBeams) { scene.remove(b); beamMats.splice(beamMats.indexOf(b.material), 1); b.material.dispose(); }
+  menuBeams = [];
+  for (const c of crystals) c.userData.beam.visible = true;
+}
+
 // ---------------------------------------------------------------- main loop
 const clock = new THREE.Clock();
 let elapsed = 0, birdTimer = 3;
@@ -1315,15 +1428,10 @@ function animate() {
     if (windGain) windGain.gain.value = lerp(windGain.gain.value, 0.1 + smooth(20, 200, player.pos.y) * 0.35, dt);
     birdTimer -= dt;
     if (birdTimer < 0) { birdTimer = 2 + Math.random() * 7; if (sunDir.y > 0.1 && player.pos.y < 120) bird(); }
-  } else if (!started) {
-    // cinematic orbit behind the menu
-    const a = elapsed * 0.035, r = city.half + 90;
-    const x = city.x + Math.cos(a) * r, z = city.z + Math.sin(a) * r;
-    camera.position.set(x, Math.max(getHeight(x, z), WATER, city.h) + 70, z);
-    camera.lookAt(city.x, city.h + 25, city.z);
-  }
+  } else if (!started) placeMenuCamera();
   updateSky();
   updateCrystals(dt * worldScale, worldTime);
+  updateMenuBeams(dt);
   // shadow camera follows the viewer, snapped to texels to avoid shimmering
   const d = sun.userData.dir || sunDir, ext = 90;
   const texel = (ext * 2) / Q().shadow;
@@ -1342,24 +1450,18 @@ function animate() {
 }
 
 // ---------------------------------------------------------------- boot
-function chooseDevice() {
-  return new Promise((resolve) => {
-    $('menu').classList.add('hidden'); $('device').classList.remove('hidden');
-    document.querySelectorAll('#device [data-device]').forEach((b) => {
-      b.onclick = () => { $('device').classList.add('hidden'); $('menu').classList.remove('hidden'); resolve(b.dataset.device); };
-    });
-  });
-}
 (async function boot() {
-  applyDevice(device || await chooseDevice());
+  menu.initMenu(STONES);
+  applyDevice(device || await menu.chooseDevice());
+  menu.startLoading();
   isTouch = device === 'mobile';
   if (isTouch) setupTouch();
   initQualityButtons();
   await tick();
   setLoad(0.02);
-  $('loading').firstChild.textContent = 'טוען טקסטורות… ';
+  menu.setLoadText('טוען טקסטורות…');
   TEX = await loadTextures(renderer, (p) => setLoad(p * 0.3));
-  $('loading').firstChild.textContent = 'יוצר את העולם… ';
+  menu.setLoadText('יוצר את העולם…');
   city = planCity(baseHeight, SIZE, rand);
   const { colors } = await buildTerrain();
   findSpawn();
@@ -1382,11 +1484,13 @@ function chooseDevice() {
   sh.mapSize.set(Q().shadow, Q().shadow);
   Object.assign(sh.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 900 });
   sh.bias = -0.0004; sh.normalBias = 0.6; sh.camera.updateProjectionMatrix();
+  findMenuShot();
+  buildMenuBeams();
   buildComposer();
   resize();
   updateSky(true);
   setLoad(1);
-  $('loading').classList.add('hidden'); $('menuBody').classList.remove('hidden');
-  window.__game = { owned, usePower, STONES, renderStones, player, crystals, getHeight, getGround, vehicles, city, toggleCar, camera, character, freeze: () => { running = false; }, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
+  window.__game = { owned, usePower, STONES, renderStones, player, crystals, getHeight, getGround, vehicles, city, toggleCar, camera, character, menuShot, isRunning: () => running, freeze: () => { running = false; }, setTime: (t) => { timeOfDay = t; updateSky(true); }, resume, renderer };
   animate();
+  requestAnimationFrame(() => menu.revealWorld(highlightBeam));
 })();
