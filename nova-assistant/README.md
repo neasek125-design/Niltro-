@@ -40,7 +40,7 @@
 
 ## הגדרות (`settings.json`)
 - `assistant_name`, `wake_words`: שם ומילת ההפעלה (אפשר לשנות לכל שם)
-- `call_user`: איך הוא פונה אליך ("אדוני", או השם שלך)
+- `user_name`, `call_user`: השם שלך ואיך הוא פונה אליך (כרגע "אדון ניתאי")
 - `voice_hebrew` / `voice_english`: קול (`he-IL-HilaNeural` = קול נשי)
 - `model`: ברירת מחדל `claude-opus-5-6`. Opus 5.6 דורש שמירת נתונים 30 יום בחשבון ה-API.
 - `effort`: `low` = מהיר (מומלץ לקול), `high` = חושב יותר לעומק

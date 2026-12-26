@@ -1,7 +1,12 @@
 {
   "assistant_name": "נובה",
-  "wake_words": ["נובה", "נובא", "nova"],
-  "call_user": "אדוני",
+  "wake_words": [
+    "נובה",
+    "נובא",
+    "nova"
+  ],
+  "user_name": "ניתאי",
+  "call_user": "אדון ניתאי",
   "language": "he-IL",
   "voice_hebrew": "he-IL-AvriNeural",
   "voice_english": "en-GB-RyanNeural",
