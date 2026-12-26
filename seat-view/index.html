@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>השורה שלך</title>
+<meta name="claude:search" content="Interactive 3D seat viewer for a Boeing 787-9 cabin, in Hebrew. Open the aircraft from above, pick any of 271 seats in business, premium or economy, and fly down into it to look around, recline, dim the window and change the time of day. Seat map, cabin tour, airplane seat preview.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body data-view="load">
+<canvas id="gl" tabindex="0" aria-label="דגם תלת־ממדי של תא הנוסעים"></canvas>
+<div id="fade"></div>
+
+<header>
+  <button id="home" type="button"></button>
+  <p id="note"></p>
+  <button id="sound" type="button" aria-pressed="false">קול התא</button>
+</header>
+
+<section id="hero">
+  <h1>תשבו בכיסא<br>לפני שתטוסו בו</h1>
+  <p>271 מושבים בבואינג 787-9. בוחרים אחד, יורדים אליו ורואים מה רואים ממנו.</p>
+  <button id="open" type="button" class="go">פתיחת המטוס</button>
+</section>
+
+<nav id="map" aria-label="בחירת מושב">
+  <div id="tabs" role="group" aria-label="מחלקה"></div>
+  <form id="find">
+    <label for="code">מספר מושב</label>
+    <input id="code" autocomplete="off" maxlength="3" placeholder="24K" dir="ltr" enterkeyhint="go">
+    <button type="submit">לשבת כאן</button>
+  </form>
+  <p id="msg" role="status">בחרו מושב במטוס. גרירה מזיזה לאורך התא, וגלילה מקרבת.</p>
+</nav>
+<div id="tag" hidden></div>
+
+<section id="seat" aria-label="המושב שבחרתם">
+  <div id="card">
+    <div class="top"><strong id="sid" dir="ltr"></strong><div><h2 id="scls"></h2><p id="splace"></p></div></div>
+    <dl id="spec"></dl>
+    <ul id="notes"></ul>
+    <div class="row"><button id="keep" type="button">שמירה להשוואה</button><button id="back" type="button">חזרה למפה</button></div>
+  </div>
+  <div id="kept" aria-label="מושבים שמורים"></div>
+</section>
+<div id="dock" role="toolbar" aria-label="פעולות במושב">
+  <label class="slide"><span id="recL">הטיית המושב</span><input id="rec" type="range" min="0" max="100" value="0"></label>
+  <label class="slide"><span>עמעום החלון</span><input id="dim" type="range" min="0" max="100" value="0"></label>
+  <div class="seg" role="group" aria-label="שעה ביום"><button type="button" data-mood="day">יום</button><button type="button" data-mood="sunset">שקיעה</button><button type="button" data-mood="night">לילה</button></div>
+  <div class="acts">
+    <button id="meal" type="button" aria-pressed="false">הגשת ארוחה</button>
+    <button id="front" type="button" aria-pressed="false">מי שלפניי נשען</button>
+    <button id="out" type="button" aria-pressed="false">מבט על המושב</button>
+  </div>
+</div>
+<div id="pad" role="group" aria-label="מעבר למושב סמוך">
+  <button type="button" data-go="f" aria-label="שורה קדימה"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+  <button type="button" data-go="l" aria-label="מושב שמאלה"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button type="button" data-go="r" aria-label="מושב ימינה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button type="button" data-go="b" aria-label="שורה אחורה"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+</div>
+<div id="load"><p id="loadT">בונים את תא הנוסעים</p></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
