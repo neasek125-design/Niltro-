@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mulberry, tex, U, Mesher, FA, clamp } from './core.js';
 import { bakeModules, LAYERS, FAMG, ACCENT, PLASTER } from './houses.js';
+import { farSigns, SH } from './shops.js';
 
 const CHUNK = (city) => city.ch * city.cell;
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -11,16 +12,9 @@ export async function loadTextures(low, step, renderer) {
   const T = {}; await Promise.all(L.map(async (n) => { T[n] = await tex(n, n.endsWith('_d'), { half: low }); step?.(1 / (L.length + 3)); }));
   for (const [k, u, s] of [['sat', 'data/ground_dec2026.jpg', 1], ['mix', 'data/ground_mix.png', 0]]) { T[k] = await new THREE.TextureLoader().loadAsync(u); if (s) T[k].colorSpace = THREE.SRGBColorSpace; T[k].anisotropy = 4; step?.(1 / (L.length + 3)); }
   T.leaves = await tex('leaves', true, { rep: false, half: low }); step?.(1 / (L.length + 3));
-  const S = low ? 256 : 512, A = new Uint8Array(S * S * 4 * LAYERS), N = new Uint8Array(S * S * 4 * LAYERS); bakeModules(renderer, A, N, S);
+  const S = low ? 256 : 512, A = new Uint8Array(S * S * 4 * LAYERS), N = new Uint8Array(S * S * 4 * LAYERS); T.goods = await tex('goods', true, { rep: false, half: low }); bakeModules(renderer, A, N, S, T.goods); { const s = T.goods.source; if (s.data?.getContext) s.data.width = s.data.height = 1; s.data = null; }
   const arr = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, LAYERS); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
-  T.facA = arr(A, true); T.facN = arr(N, false); T.signs = signAtlas(); return T;
-}
-
-const SIGNS = [['מסעדה', '#7a1f1f', '#fff1d6'], ['קפה', '#3a2a20', '#f3e2c4'], ['מאפייה', '#c98a2b', '#fff8e8'], ['מספרה', '#1d2a44', '#ffffff'], ['יופי וטיפוח', '#a34a6f', '#fff'], ['מכולת', '#1f7a3f', '#fff'], ['פירות וירקות', '#2f8f2f', '#fff7a8'], ['בית מרקחת', '#ffffff', '#12805a'], ['בנק', '#17406f', '#fff'], ['פיצה', '#b5261e', '#fff'], ['פלאפל ושווארמה', '#f1c232', '#7a1a10'], ['אופנה', '#22252a', '#f4f4f4'], ['סלולר ותיקונים', '#1769aa', '#fff'], ['פרחים', '#f3f0e6', '#2d6b3b'], ['חדר כושר', '#26262a', '#d8f04a'], ['חיות מחמד', '#e07b24', '#fff'], ['תיווך', '#f7f7f4', '#1d3557'], ['רהיטים ובית', '#5b4636', '#fff'], ['מוסך', '#2b3f52', '#ffd34d'], ['גלידה', '#f7c9d4', '#8c2f52'], ['צעצועים', '#3a7bd5', '#ffe14d'], ['תכשיטים', '#101418', '#d9bd7a']];
-function signAtlas() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
-  SIGNS.forEach(([t, bg, fg], i) => { const X = (i % 4) * 256, Y = Math.floor(i / 4) * 64; x.fillStyle = bg; x.fillRect(X, Y, 256, 64); x.fillStyle = fg; x.font = `${t.length > 11 ? 27 : 36}px "Secular One", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(t, X + 128, Y + 34); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  T.facA = arr(A, true); T.facN = arr(N, false); return T;
 }
 
 // ================================================================ terrain
@@ -165,7 +159,8 @@ const PAL = {
 };
 const FLOOR = 3.05, BAY = 3.2;
 
-export async function buildBuildings(city, G, T, scene, step) {
+export async function buildBuildings(city, G, T, scene, step, SP) {
+  T.signs = farSigns(SP.signs);
   const pts = city.get('bpts'), { x0, z0, ch, cell, nx } = city, S = ch * cell, cols = nx / ch, chunks = new Map(), list = []; let o = 0;
   const nearTex = new THREE.DataTexture(new Uint8Array(128 * 64), 128, 64, THREE.RedFormat), wallMat = facadeMat(T, nearTex), wallDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), flatMat = new THREE.MeshStandardMaterial({ map: T.conc_d, vertexColors: true, roughness: .95 }), tileMat = new THREE.MeshStandardMaterial({ map: T.roof_d, normalMap: T.roof_n, vertexColors: true, roughness: .85, normalScale: new THREE.Vector2(1.6, 1.6) }), smallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
   const slabGeo = balconyGeo(0), glassGeo = balconyGeo(1), railGeo = balconyGeo(2), tankGeo = roofTank(), balcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), solarGeo = solarHeater(), solarMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .15 });
@@ -173,10 +168,10 @@ export async function buildBuildings(city, G, T, scene, step) {
   nearTex.needsUpdate = true; wallDepth.onBeforeCompile = (s) => hideNear(s, nearTex); const grid = new Map(), GS = 24;
   for (let bi = 0; bi < city.buildings.length; bi++) {
     if (bi % 500 === 0) { step?.(500 / city.buildings.length); await tick(); }
-    const [si, floors, ring, shop] = city.buildings[bi], rings = Array.isArray(ring) ? ring : [ring], style = STY[si], R = rings.map((n) => { const r = []; for (let i = 0; i < n; i++, o++) r.push([pts[o * 2] / 10, pts[o * 2 + 1] / 10]); return r; }), P = R[0], r = mulberry(bi * 7919 + 13);
+    const [si, floors, ring] = city.buildings[bi], rings = Array.isArray(ring) ? ring : [ring], style = STY[si], R = rings.map((n) => { const r = []; for (let i = 0; i < n; i++, o++) r.push([pts[o * 2] / 10, pts[o * 2 + 1] / 10]); return r; }), P = R[0], r = mulberry(bi * 7919 + 13);
     let lo = 1e9, hi = -1e9, mx = 0, mz = 0, x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; for (const [x, z] of P) { const y = G.y(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); mx += x / P.length; mz += z / P.length; x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); }
     if (city.crop && Math.hypot(mx, mz) > city.crop && (style === 'house' || style === 'shed' || style === 'industrial')) continue;
-    const C = get(mx, mz), col = PAL[style][Math.floor(r() * PAL[style].length)].map((v) => clamp(v * (.94 + r() * .1), 0, 1)), y0 = Math.min(hi, lo + 3) + .12, big = style === 'industrial' || style === 'mall', FH = big ? 4.2 : style === 'shed' ? 2.7 : FLOOR, top = y0 + floors * FH, area = Math.abs(THREE.ShapeUtils.area(P.map((p) => new THREE.Vector2(...p))));
+    const C = get(mx, mz), col = PAL[style][Math.floor(r() * PAL[style].length)].map((v) => clamp(v * (.94 + r() * .1), 0, 1)), sp = SP.plan.get(bi), y0 = sp ? sp.y0 : Math.min(hi, lo + 3) + .12, big = style === 'industrial' || style === 'mall', FH = big ? 4.2 : style === 'shed' ? 2.7 : FLOOR, top = y0 + floors * FH, area = Math.abs(THREE.ShapeUtils.area(P.map((p) => new THREE.Vector2(...p))));
     const b = { P, R, x: mx, z: mz, y0, top, style, floors, x1, x2, z1, z2, i: bi, FH, col, cols: [], seed: (bi % 97) / 100 }; list.push(b);
     for (let gx = Math.floor((x1 - 1) / GS); gx <= Math.floor((x2 + 1) / GS); gx++) for (let gz = Math.floor((z1 - 1) / GS); gz <= Math.floor((z2 + 1) / GS); gz++) { const k = gx + ',' + gz; (grid.get(k) || grid.set(k, []).get(k)).push(b); }
     const obb = rectOf(P), fill = area / (obb.w * obb.d), hip = (style === 'house' || (style === 'apart' && floors <= 4 && r() < .3)) && fill > .62 && obb.w < 24 && r() < (mx > 250 || mx < -760 ? .72 : .5), stone = style === 'tower' ? (r() < .55 ? 1 : 0) : style === 'apart' ? (r() < .5 ? 1 : 0) : style === 'office' || style === 'mall' ? 1 : style === 'house' ? (r() < .18 ? 1 : 0) : 0;
@@ -184,9 +179,9 @@ export async function buildBuildings(city, G, T, scene, step) {
     const parapet = hip ? 0 : style === 'shed' ? .15 : big ? .9 : .95, near = mx > -1100 && mx < 1150 && mz > -1600 && mz < 1400;
     // longest walls get the living-room side
     const edges = []; for (const ringP of R) for (let i = 0; i < ringP.length; i++) { const a = ringP[i], q = ringP[(i + 1) % ringP.length]; edges.push([a, q, Math.hypot(q[0] - a[0], q[1] - a[1])]); }
-    const longest = Math.max(...edges.map((e) => e[2])); let shops = Array.isArray(shop) ? shop.slice() : 0, entry = false; const pil = style === 'shikun' && floors > 2 && r() < .45;
+    const longest = Math.max(...edges.map((e) => e[2])); let entry = false, ei = -1; const pil = style === 'shikun' && floors > 2 && r() < .45;
     for (const [a, q, L] of edges) {
-      if (L < .12) continue; const dx = (q[0] - a[0]) / L, dz = (q[1] - a[1]) / L, n = [dz, 0, -dx]; // ring is counter-clockwise in x,z -> outward normal
+      ei++; const row = sp?.walls[ei]; if (L < .12) continue; const dx = (q[0] - a[0]) / L, dz = (q[1] - a[1]) / L, n = [dz, 0, -dx]; // ring is counter-clockwise in x,z -> outward normal
       const cn = L < 2 ? 1 : Math.max(1, Math.round(L / BAY)), cw = L / cn, liv = L > longest * .62 && L > 6; const W = C.w;
       wq(W, a, dx, dz, 0, L, lo - .6, y0, n, 16, 0, 1, 0, 1, [.70, .66, .58], 3, 0); // stone plinth on the slope
       if (liv && !front) front = n; const face = front && n[0] * front[0] + n[2] * front[2] > .5, pick = (arr, k) => arr[k % arr.length], off = bi % 6;
@@ -199,11 +194,11 @@ export async function buildBuildings(city, G, T, scene, step) {
             gr = pil ? (up === 28 && face ? 30 : 29) : up === 28 && face ? 30 : up === 101 ? (h < .5 ? 24 : 32) : up === 100 || up === 102 ? (h < .6 ? 20 : up) : up; if (!pil && !entry && face && k === cn - 1) gr = 30; if (gr === 30) entry = true; }
           else if (style === 'apart') { up = side ? pick([105, 21, 105, 16], k + off) : face ? pick([104, 105, 28, 105, 104], k + off) : pick([105, 25, 21, 105], k + off); bal = up === 104; gr = ent() ? 30 : up === 104 ? 32 : up; }
           else if (style === 'tower') { up = side ? pick([105, 25, 104, 21], k + off) : pick([104, 104, 105, 31], k + off); bal = up === 104; gr = ent() ? 30 : h < .5 ? 16 : 29; }
-          else if (style === 'industrial') { up = 37; gr = h < .3 ? 39 : h < .8 ? 37 : 16; } else if (style === 'office') { up = 38; gr = ent() ? 30 : 38; } else if (style === 'mall') { up = h < .5 ? 38 : 16; gr = 34; }
+          else if (style === 'industrial') { up = 37; gr = h < .3 ? 39 : h < .8 ? 37 : 16; } else if (style === 'office') { up = 38; gr = ent() ? 30 : 38; } else if (style === 'mall') { up = h < .5 ? 38 : 16; gr = h < .5 ? 38 : 16; }
           else if (style === 'public') { up = h < .75 ? 38 : 33; gr = ent() ? 30 : h < .45 ? 38 : h < .8 ? 33 : 16; } else gr = h < .3 ? 33 : h < .45 ? 39 : 16;
         }
-        let sg = 0; if (!blank && (shops || style === 'mall') && L > 5) { const t = style === 'mall' ? Math.floor(r() * 22) : shops[k % shops.length]; if (style === 'mall' || k < shops.length * 2.2) { gr = pick([34, 35, 34, 36, 35], cs); sg = 1 + t; bal = 0; } }
-        wq(W, a, dx, dz, s0, s0 + cw, y0, y0 + FH, n, gr, 0, 1, 0, 1, col, stone, sg + b.seed, cs, bi);
+        let sg = 0, gt = y0 + FH; if (row?.[k]) { [gr, sg] = row[k]; sg++; bal = 0; if (FH > 4) { gt = y0 + SH; wq(W, a, dx, dz, s0, s0 + cw, gt, y0 + FH, n, 16, 0, 1, .7, .99, col, stone, b.seed, cs, bi); } }
+        wq(W, a, dx, dz, s0, s0 + cw, y0, gt, n, gr, 0, 1, 0, 1, col, stone, sg + b.seed, cs, bi);
         if (floors > 1) wq(W, a, dx, dz, s0, s0 + cw, y0 + FH, top, n, up, 0, 1, 1, floors, col, stone, b.seed, cs, bi);
         b.cols.push([gr, up, a[0] + dx * (s0 + cw / 2), a[1] + dz * (s0 + cw / 2), n[0], n[2], cw, cs, floors, sg, bal]);
         if (near && bal && floors > 1) { const l2 = (style === 'tower' && bi % 3 === 0) || (style !== 'tower' && bi % 5 === 0) ? C.b1 : style === 'tower' || bi % 3 ? C.b0 : C.b2; for (let f = 1; f < floors; f++) l2.push([a[0] + dx * (s0 + cw / 2), y0 + f * FH, a[1] + dz * (s0 + cw / 2), Math.atan2(-n[0], -n[2]), cw * .97, col]); }
@@ -232,7 +227,7 @@ export async function buildBuildings(city, G, T, scene, step) {
     inst(C.tank, tankGeo, solarMat, 620, (a) => { dummy.position.set(a[0], a[1], a[2]); dummy.rotation.set(0, a[3] * 6, 0); dummy.scale.setScalar(.9 + a[3] * .25); });
     inst(C.sol, solarGeo, solarMat, 520, (a) => { dummy.position.set(a[0], a[1], a[2]); dummy.rotation.set(0, (a[3] - .5) * .2, 0); dummy.scale.setScalar(.92 + a[3] * .2); });
   }
-  scene.add(group); return { group, list, grid, GS, nearTex };
+  scene.add(group); return { group, list, grid, GS, nearTex, shops: SP };
 }
 export const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 function rectOf(P) { let best = null; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length], a = Math.atan2(q[1] - P[i][1], q[0] - P[i][0]), c = Math.cos(a), s = Math.sin(a); let u1 = 1e9, u2 = -1e9, v1 = 1e9, v2 = -1e9; for (const [x, z] of P) { const u = x * c + z * s, v = -x * s + z * c; u1 = Math.min(u1, u); u2 = Math.max(u2, u); v1 = Math.min(v1, v); v2 = Math.max(v2, v); } const w = u2 - u1, d = v2 - v1; if (!best || w * d < best.w * best.d) { const u = (u1 + u2) / 2, v = (v1 + v2) / 2; best = { w, d, a, c, s, x: u * c - v * s, z: u * s + v * c }; } } return best; }
@@ -267,7 +262,7 @@ ${ACCENT}
 ${PLASTER}`)
       .replace('#include <map_fragment>', /* glsl */`
         vec2 cl = floor( vF ), f = vec2( vF.x, fract( vF.y ) ); vec3 tg_ = normalize( vec3( vWN.z, 0.0, -vWN.x ) + vec3( 1e-5 ) ); vec2 wp = vec2( dot( vW, tg_ ), vW.y ); float dist = length( vViewPosition );
-        vec2 cid = vec2( vMod.w * 0.917, cl.y + fract( vMod.z ) * 97.0 ); float h = h21( cid ), h2 = h21( cid + 17.3 ); int mi = modOf( int( vMod.x + 0.5 ), int( vMod.w + 0.5 ), int( cl.y ) ); float mod_ = float( mi ) - 16.0;
+        vec2 cid = vec2( vMod.w * 0.917, cl.y + fract( vMod.z ) * 97.0 ); float h = h21( cid ), h2 = h21( cid + 17.3 ); int mi = modOf( int( vMod.x + 0.5 ), int( vMod.w + 0.5 ), int( cl.y ) ); if ( mi >= 56 ) mi -= 11; float mod_ = float( mi ) - 16.0;
         vec2 gx = dFdx( vF ), gy = dFdy( vF ); vec4 fa = textureGrad( fA, vec3( f, mod_ ), gx, gy ); vec4 fn = textureGrad( fN, vec3( f, mod_ ), gx, gy );
         float isW = 1.0 - smoothstep( 0.08, 0.25, fn.b ), isG = smoothstep( 0.55, 0.6, fn.b ) * ( 1.0 - smoothstep( 0.72, 0.85, fn.b ) ), isS = smoothstep( 0.85, 0.95, fn.b ), isA = smoothstep( 0.39, 0.43, fn.b ) * ( 1.0 - smoothstep( 0.47, 0.52, fn.b ) );
         float sd = fract( vMod.z ); vec3 wall = wallTone( vCol, vMod.y, wp, sd, cl.y < 0.5 ? f.y * 3.05 : 9.0 );
@@ -276,16 +271,16 @@ ${PLASTER}`)
           vec3 rd = normalize( vW - cameraPosition ); float dn = max( 0.05, -dot( rd, vWN ) ), tb = 5.5 / dn, ty = rd.y < 0.0 ? f.y * 3.0 / max( 1e-4, -rd.y ) : ( 1.0 - f.y ) * 3.0 / max( 1e-4, rd.y ), th_ = min( tb, ty ); vec3 hp = vW + rd * th_; float dep = th_ * dn; float al = dot( hp.xz, vec2( -vWN.z, vWN.x ) );
           vec3 ic = tb < ty ? vCol * ( abs( fract( al / 5.0 ) - 0.5 ) < 0.12 && hp.y - ( vW.y - f.y * 3.0 ) < 2.1 ? vec3( 0.22, 0.14, 0.08 ) : vec3( 0.55 ) ) : rd.y < 0.0 ? texture2D( tC, hp.xz * 0.2 ).rgb * 1.3 : vCol * 0.5;
           float colm = smoothstep( 0.17, 0.15, abs( fract( al / 3.4 ) - 0.5 ) * 3.4 ) * step( tb, ty ); diffuseColor.rgb = ic * mix( 1.0, 0.8, colm ) * ( 0.10 + 0.55 * exp( -dep * 0.34 ) ); }
-        if ( isS > 0.01 ) { float id = floor( vMod.z ) - 1.0; vec2 sf = clamp( vec2( ( vF.x * 3.2 - 0.1 ) / 3.0, ( f.y - 0.793 ) / 0.174 ), 0.0, 1.0 ); vec2 so = vec2( mod( id, 4.0 ), floor( id / 4.0 ) ); vec3 sg = textureGrad( tSg, vec2( ( so.x + 0.01 + sf.x * 0.98 ) / 4.0, 1.0 - ( so.y + 1.0 - sf.y ) / 16.0 ), gx * 0.25, gy * 0.3 ).rgb; diffuseColor.rgb = mix( diffuseColor.rgb, sg * 0.92, isS ); }
+        if ( isS > 0.01 ) { float id = floor( vMod.z ) - 1.0; vec2 sf = clamp( vec2( vF.x, ( f.y - 0.793 ) / 0.190 ), 0.0, 1.0 ); vec2 so = vec2( mod( id, 8.0 ), floor( id / 8.0 ) ); vec3 sg = textureGrad( tSg, vec2( ( so.x + 0.01 + sf.x * 0.98 ) / 8.0, 1.0 - ( so.y + 0.97 - sf.y * 0.94 ) / 64.0 ), gx * 0.125, gy * 0.08 ).rgb; diffuseColor.rgb = mix( diffuseColor.rgb, sg * 0.92, isS ); }
         kGlass = isG; fNrm = vec3( ( fn.rg * 2.0 - 1.0 ) * ( 1.0 - isW * 0.3 ), 0.0 ); if ( length( fn.rg - 0.5 ) < 0.03 ) fNrm = vec3( 0.0 );
         // glass: curtains and depth behind it
         float cur = step( 0.35, h2 ) * smoothstep( 0.02, 0.0, abs( fract( f.x * 9.0 ) - 0.5 ) - 0.42 ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.018, 0.024, 0.03 ), vec3( 0.20, 0.19, 0.17 ) * ( 0.6 + 0.4 * sin( f.x * 90.0 ) ), h2 > 0.45 && ( f.x < 0.38 || f.x > 0.66 ) ? 0.55 : 0.0 ), isG );
-        bool shopM = mi == 34 || mi == 35; float on = shopM ? 0.92 : mi == 30 ? 0.9 : mi == 38 ? 0.25 : 0.46; kLit = uNight * step( h2, on ); litC = shopM ? vec3( 1.0, 0.9, 0.72 ) : h < 0.6 ? vec3( 1.0, 0.72, 0.42 ) : h < 0.85 ? vec3( 1.0, 0.86, 0.66 ) : vec3( 0.72, 0.85, 1.0 );
-        litC *= 0.45 + 0.55 * smoothstep( 0.2, 0.8, f.y ); if ( shopM ) { vec2 sh_ = vec2( f.x * 26.0 + vMod.w * 30.0, f.y * 11.0 ); float it = h21( floor( sh_ ) + 5.0 ); vec3 goods = 0.35 + 0.65 * vec3( it, fract( it * 7.3 ), fract( it * 13.7 ) ); float lay = step( 0.16, fract( sh_.y ) ) * step( f.y, 0.62 ); litC *= mix( vec3( 0.6 ), goods * 0.28, lay * step( 0.2, it ) ); } litC *= 0.42; if ( isS > 0.5 ) { kLit = uNight; litC = diffuseColor.rgb * 1.3; }`)
+        bool shopM = mi >= 45; float on = shopM ? 0.92 : mi == 30 ? 0.9 : mi == 38 ? 0.25 : 0.46; kLit = uNight * step( h2, on ); litC = shopM ? vec3( 1.0, 0.9, 0.72 ) : h < 0.6 ? vec3( 1.0, 0.72, 0.42 ) : h < 0.85 ? vec3( 1.0, 0.86, 0.66 ) : vec3( 0.72, 0.85, 1.0 );
+        litC *= 0.45 + 0.55 * smoothstep( 0.2, 0.8, f.y ); litC *= 0.42; if ( isS > 0.5 ) { kLit = uNight; litC = diffuseColor.rgb * 1.3; } float isIn = shopM && isW < 0.5 && isS < 0.5 && f.y < 0.73 ? 1.0 : 0.0; if ( isIn > 0.5 ) { kLit = 0.3 + uNight; litC = diffuseColor.rgb * vec3( 1.0, 0.9, 0.75 ) * 0.75; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( vMod.y > 0.5 ? 0.72 : 0.92, 0.06, kGlass );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kGlass * 0.35;')
       .replace('#include <normal_fragment_maps>', /* glsl */`{ vec3 t = normalize( vec3( -vWN.z, 0.0, vWN.x ) ) * -1.0; vec3 pn = ( texture2D( nP, wp * 0.5 ).xyz * 2.0 - 1.0 ) * ( 1.0 - smoothstep( 15.0, 60.0, dist ) ) * ( 1.0 - kGlass );
           vec3 wn = normalize( vWN + ( t * ( fNrm.x + pn.x * 0.35 ) + vec3( 0.0, 1.0, 0.0 ) * ( fNrm.y + pn.y * 0.35 ) ) * 1.1 + kGlass * ( vec3( h, h2, h ) - 0.5 ) * 0.02 ); normal = normalize( ( viewMatrix * vec4( wn, 0.0 ) ).xyz ); }`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += litC * kLit * max( kGlass, isS * 0.6 ) * 1.5;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += litC * kLit * max( max( kGlass, isS * 0.6 ), vMod.x > 44.5 && vMod.x < 67.5 ? step( 0.25, kLit ) * 0.7 : 0.0 ) * 1.5;');
   };
   return m;
 }
@@ -308,4 +303,3 @@ function roofTank() { // a pair of upright white boilers on an iron stand, a fla
   const a = .72, c = Math.cos(a), s = Math.sin(a), Q = (x, u) => [x, .15 + u * s, 1.75 - u * c]; for (const x of [-.98, .02]) { M.quad(Q(x, 0), Q(x + .94, 0), Q(x + .94, 1.8), Q(x, 1.8), [0, c, s], [0, 0, 1, 0, 1, 1, 0, 1], [.03, .045, .08]); M.quad(Q(x + .94, 0), Q(x, 0), Q(x, 1.8), Q(x + .94, 1.8), [0, -c, -s], [0, 0, 1, 0, 1, 1, 0, 1], [.55, .55, .55]); }
   M.box(1.25, .7, -.2, .04, 1.4, .04, 0, [.5, .5, .5]); put(new THREE.SphereGeometry(.42, 12, 5, 0, 6.2832, 0, .75), 1.25, 1.25, .1, [.82, .82, .8], -1.9); return M.geo();
 }
-export { SIGNS };

@@ -4,17 +4,18 @@ import { mulberry, Mesher } from './core.js';
 
 const STY = ['house', 'shikun', 'tower', 'apart', 'industrial', 'office', 'public', 'mall', 'shed'], K = 1.5, X0 = -1500, Z0 = -1950, MW = 1800, MH = 2300; // 2.7 km x 3.45 km
 
-export function planYards(city, G, T, Q) {
+export function planYards(city, G, T, Q, SP) {
   const pts = city.get('bpts'), polys = []; let o = 0;
   for (const [si, floors, ring] of city.buildings) { const P = []; (Array.isArray(ring) ? ring : [ring]).forEach((n, k) => { for (let i = 0; i < n; i++, o++) if (!k) P.push([pts[o * 2] / 10, pts[o * 2 + 1] / 10]); }); polys.push([STY[si], floors, P]); }
   // the lawn mask
   const c = document.createElement('canvas'); c.width = MW; c.height = MH; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#000'; x.fillRect(0, 0, MW, MH); x.lineJoin = 'round';
   for (const [st, , P] of polys) { const w = { house: 9, shikun: 26, apart: 24, tower: 26, public: 26, office: 16, mall: 10 }[st]; if (!w) continue; x.beginPath(); P.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - X0) / K, (b - Z0) / K)); x.closePath(); for (const [k, al] of [[1, .4], [.62, .55], [.3, .7]]) { x.strokeStyle = `rgba(255,255,255,${al})`; x.lineWidth = w * k / K * 1.3; x.stroke(); } }
+  x.strokeStyle = '#000'; x.lineCap = 'butt'; x.lineWidth = 9 / K; for (const f of SP.fronts) { x.beginPath(); for (const s of [f.s0 - 1, f.s1 + 1]) x[s < f.s1 ? 'moveTo' : 'lineTo']((f.ax + f.tx * s + f.nx * 4 - X0) / K, (f.az + f.tz * s + f.nz * 4 - Z0) / K); x.stroke(); } // no lawn before the shops
   const im = x.getImageData(0, 0, MW, MH).data, m = new Uint8Array(MW * MH); for (let i = 0; i < m.length; i++) m[i] = im[i * 4]; c.width = c.height = 1;
   const t = new THREE.DataTexture(m, MW, MH, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; T.yard = t; T.yardBox = new THREE.Vector4(X0, Z0, MW * K, MH * K);
   T.yardAt = (px, pz) => { const i = Math.floor((px - X0) / K), j = Math.floor((pz - Z0) / K); return i < 0 || j < 0 || i >= MW || j >= MH ? 0 : m[j * MW + i] / 255; };
   // hedges and trees
-  const r = mulberry(4401), hedges = [], trees = [], used = new Set(), key = (a, b, s) => Math.floor(a / s) + ',' + Math.floor(b / s), free = (a, b, e) => [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]].every(([u, v]) => { const s = G.surf(a + u, b + v); return s === 0 || s === 4; });
+  const r = mulberry(4401), hedges = [], trees = [], used = new Set(), key = (a, b, s) => Math.floor(a / s) + ',' + Math.floor(b / s), free = (a, b, e) => [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]].every(([u, v]) => { const s = G.surf(a + u, b + v); return s === 0 || s === 4; }) && !SP.clear(a, b);
   const near = (a, b) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (used.has((Math.floor(a / 3) + i) + ',' + (Math.floor(b / 3) + j))) return true; return false; };
   for (const [st, , P] of polys) {
     const cfg = { house: [2.9, .42, 1], shikun: [5, .7, 3], apart: [4.6, .7, 2], tower: [6, .6, 3], public: [5, .55, 3], office: [4, .5, 2] }[st]; if (!cfg || P.length < 3 || Math.abs(P[0][0]) > 1300) continue; const [d, pr, nt] = cfg;

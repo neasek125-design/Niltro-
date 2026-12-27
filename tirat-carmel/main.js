@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { U, loadPack, patchChunks, Ground, setAniso, freeAfterUpload, clamp, lerp, angDiff, finish } from './core.js';
 import { planYards, aprons } from './yards.js';
 import { NearFacades } from './houses.js';
+import { planShops, forecourts } from './shops.js';
 import { loadTextures, buildTerrain, buildSurfaces, buildBuildings, inside } from './world.js';
 import { Vegetation } from './veg.js';
 import { Sky, TIMES } from './sky.js';
@@ -36,9 +37,9 @@ async function boot() {
   setAniso(Math.min(Q.low ? 4 : 16, renderer.capabilities.getMaxAnisotropy())); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; patchChunks();
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .12, 9000), post = new Post(renderer, Q), sky = new Sky(renderer, scene, Q); let got = 0;
   await Promise.all(['400 20px "Secular One"', '700 20px Assistant'].map((f) => document.fonts.load(f, 'אב'))).catch(() => {});
-  const [city, people, T] = await Promise.all([loadPack('data/city.json', (g, t) => { const k = Math.min(1, g / (t || 4.97e6)); progress((k - got) * .2); got = k; }), loadPack('data/people.json'), loadTextures(Q.low, (s) => progress(s * .25), renderer)]);
-  progress(0, 'סולל את הרחובות'); city.crop = Q.crop; const G = new Ground(city); planYards(city, G, T, Q); const terr = buildTerrain(city, G, T, scene); buildSurfaces(city, G, T, scene); progress(.1, 'בונה את הבתים'); const B = await buildBuildings(city, G, T, scene, (s) => progress(s * .2)); aprons(B.list, G, T, scene); const near = new NearFacades(B, T, scene, Q); progress(0, 'שותל עצים'); await new Promise((r) => setTimeout(r)); const veg = new Vegetation(renderer, city, G, T, scene, Q); progress(.08, 'מעמיד שלטים ורכבים'); await new Promise((r) => setTimeout(r));
-  const segs = [], props = new Props(city, G, T, scene, Q, segs), net = new Net(city, G), cars = new Cars(city, G, net, T, scene, Q); U.lamp.value = lampMap(props.lamps, G); progress(.08, 'מדליק את השמש');
+  const [city, people, T, places] = await Promise.all([loadPack('data/city.json', (g, t) => { const k = Math.min(1, g / (t || 4.97e6)); progress((k - got) * .2); got = k; }), loadPack('data/people.json'), loadTextures(Q.low, (s) => progress(s * .25), renderer), fetch('data/shops.json').then((r) => { if (!r.ok) throw new Error('shops ' + r.status); return r.json(); })]);
+  progress(0, 'סולל את הרחובות'); city.crop = Q.crop; const G = new Ground(city); const SP = planShops(city, G, places); T.shopClear = SP.clear; planYards(city, G, T, Q, SP); const terr = buildTerrain(city, G, T, scene); buildSurfaces(city, G, T, scene); progress(.1, 'בונה את הבתים'); const B = await buildBuildings(city, G, T, scene, (s) => progress(s * .2), SP); aprons(B.list, G, T, scene); const near = new NearFacades(B, T, scene, Q); progress(0, 'שותל עצים'); await new Promise((r) => setTimeout(r)); const veg = new Vegetation(renderer, city, G, T, scene, Q); progress(.08, 'מעמיד שלטים ורכבים'); await new Promise((r) => setTimeout(r));
+  const segs = []; forecourts(SP, G, T, scene, segs); const props = new Props(city, G, T, scene, Q, segs), net = new Net(city, G), cars = new Cars(city, G, net, T, scene, Q); U.lamp.value = lampMap(props.lamps, G); progress(.08, 'מדליק את השמש');
   // ------------------------------------------------ collisions
   const SG = 12, sgrid = new Map(); for (const s of segs) { const n = Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / 6) + 1, seen = new Set(); for (let i = 0; i <= n; i++) { const k = Math.floor(lerp(s[0], s[2], i / n) / SG) + ',' + Math.floor(lerp(s[1], s[3], i / n) / SG); if (seen.has(k)) continue; seen.add(k); (sgrid.get(k) || sgrid.set(k, []).get(k)).push(s); } }
   const segD = (s, x, z) => { const dx = s[2] - s[0], dz = s[3] - s[1], t = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); };
