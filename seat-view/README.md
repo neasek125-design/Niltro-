@@ -1,6 +1,6 @@
-# השורה שלך
+# Your Row (השורה שלך)
 
-סקיצה אינטראקטיבית לבחירת מושב בבואינג 787-9, שהוכנה כהצעה לאל על. פותחים את המטוס מלמעלה, בוחרים אחד מ-271 המושבים, יורדים אליו ומסתכלים מסביב ב-360 מעלות: יום, שקיעה ולילה, עמעום חלון ופתיחה למיטה בעסקים.
+סקיצה אינטראקטיבית לבחירת מושב בבואינג 787-9, שהוכנה כהצעה לאל על. האתר באנגלית. יורדים מלמעלה, מעל העננים, אל מבט-על של התא הפתוח, בוחרים אחד מ-271 המושבים, יורדים אליו ומסתכלים מסביב ב-360 מעלות: יום, שקיעה ולילה, ופתיחה למיטה בעסקים.
 
 ## הרצה
 
@@ -34,4 +34,6 @@ python3 -m http.server 8000
 - צילום המטוס: [Mitchul Hope](https://commons.wikimedia.org/wiki/File:El_Al_Israel_Airlines_4X-EDD_Boeing_787-9_Dreamliner_London_Heathrow_Airport_(LHR_EGLL)_(52677897188).jpg), CC BY-SA 2.0, נחתך והשמיים הוארכו (`pano/hero.jpg`).
 - שמיים ביום: [Famartin](https://commons.wikimedia.org/wiki/File:2021-10-05_13_31_21_Cumulonimbus_clouds_over_northern_Arizona,_viewed_from_an_airplane_heading_for_Los_Angeles_International_Airport.jpg), CC BY-SA 4.0, הורחב לפנורמה (`pano/sky_day.jpg`).
 - שמיים בשקיעה: [Hansueli Krapf](https://commons.wikimedia.org/wiki/File:Aerials_Ethiopia_2009-08-27_15-15-23.JPG), CC BY-SA 3.0, הורחב לפנורמה (`pano/sky_sunset.jpg`).
+- ים ועננים מלמעלה: [0x010C](https://commons.wikimedia.org/wiki/File:2016-08_Paris_Montreal_flight_15.jpg), CC BY-SA 4.0, הצבעים הותאמו (`pano/sea.jpg`).
+- תמונה במסכי המושבים: [Harry Knight / Unsplash](https://commons.wikimedia.org/wiki/File:In_flight_above_scattered_clouds_(Unsplash).jpg), CC0 (`render/screen.png`).
 - חומרים ותאורה: Poly Haven, CC0. גופנים: Karantina ו-Assistant, SIL OFL.

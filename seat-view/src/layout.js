@@ -1,9 +1,9 @@
 // Seat layout of the 271-seat 787-9 configuration (32 / 35 / 204).
 // Units are metres. Nose points to -z, the cabin floor is y = 0, seat A is on -x.
 export const CABINS = {
-  biz: { name: 'עסקים', rows: '1–8', plan: '1-2-1', count: 32, pitch: 1.08, width: 21, z: [8.6, 18.4] },
-  prem: { name: 'פרימיום', rows: '10–14', plan: '2-3-2', count: 35, pitch: 0.965, width: 19, z: [20.4, 25.8] },
-  eco: { name: 'תיירים', rows: '21–50', plan: '3-3-3', count: 204, pitch: 0.787, width: 17, z: [26, 49.4] },
+  biz: { name: 'Business', rows: '1–8', plan: '1-2-1', count: 32, pitch: 1.08, width: 21, z: [8.6, 18.4] },
+  prem: { name: 'Premium', rows: '10–14', plan: '2-3-2', count: 35, pitch: 0.965, width: 19, z: [20.4, 25.8] },
+  eco: { name: 'Economy', rows: '21–50', plan: '3-3-3', count: 204, pitch: 0.787, width: 17, z: [26, 49.4] },
 };
 const ECO_X = { A: -2.395, B: -1.91, C: -1.425, D: -0.485, F: 0, G: 0.485, H: 1.425, J: 1.91, K: 2.395 };
 const PREM_X = { A: -2.35, C: -1.79, D: -0.56, F: 0, G: 0.56, H: 1.79, K: 2.35 };
@@ -61,22 +61,22 @@ export function facts(s) {
   if (!aisle) toAisle = s.wall && s.cls === 'eco' ? 2 : 1;
   const lav = Math.min(...LAVS.map(([a, b, c, d]) => Math.hypot(Math.max(c - s.z, 0, s.z - d), Math.max(a - s.x, 0, s.x - b))));
   const wing = s.z > 21 && s.z < 38;
-  const place = s.id === '30K' || s.id.startsWith('46') && s.wall ? 'ליד הקיר, בלי חלון'
-    : s.row === 35 && s.wall ? 'ליד הקיר, החלון חסום על ידי הדלת'
-    : s.wall ? (wing ? 'חלון, רואים את הכנף' : 'חלון, מבט פתוח') : aisle ? 'מעבר' : 'אמצע';
+  const place = s.id === '30K' || s.id.startsWith('46') && s.wall ? 'By the wall, no window'
+    : s.row === 35 && s.wall ? 'By the wall, window blocked by the door'
+    : s.wall ? (wing ? 'Window, wing in view' : 'Window, open view') : aisle ? 'Aisle' : 'Middle';
   const notes = [];
   if (s.cls === 'biz') {
-    if (s.wall) notes.push(s.even ? 'מושב צמוד לחלון, והשידה מפרידה בינכם לבין המעבר.' : 'השידה בצד החלון, והמושב קרוב יותר למעבר.');
-    else notes.push(s.even ? 'שידה מפרידה בינכם לבין המושב הסמוך. מתאים לטסים לבד.' : 'שני המושבים צמודים. מתאים לזוג.');
-    if (s.row === 1 || s.row === 8) notes.push('קרוב למטבח ולשירותים, אז תיתכן תנועה בלילה.');
+    if (s.wall) notes.push(s.even ? 'Right by the window, with the console between you and the aisle.' : 'The console is on the window side, so you sit closer to the aisle.');
+    else notes.push(s.even ? 'A console separates you from the next seat. Good if you fly alone.' : 'The two seats are side by side. Good for couples.');
+    if (s.row === 1 || s.row === 8) notes.push('Close to the galley and lavatories, so expect some movement at night.');
   }
-  if (s.cls === 'prem' && s.front) notes.push('שורה ראשונה: אין מושב לפניכם, והמסך על המחיצה.');
-  if (s.row === 21) notes.push('שורה ראשונה במחלקה, עם מקום נוסף לרגליים.');
-  if (s.row === 35) notes.push(s.wall ? 'שורת יציאה. הדלת בולטת פנימה ומצמצמת את המקום לרגליים.' : 'שורת יציאה, עם הרבה מקום לרגליים.');
-  if (s.row === 37 && 'DFG'.includes(s.letter)) notes.push('אין שורה לפניכם, אז יש מקום נוסף לרגליים.');
-  if (s.row === 29 || s.row === 30) notes.push('בלוק של שלושה מושבים בלבד, צמוד לשירותים.');
-  if (s.row >= 49) notes.push('הזנב מתחיל להיצר, ולכן יש כאן רק בלוק אמצעי.');
-  if (toAisle === 2) notes.push('שני אנשים קמים כשאתם יוצאים.');
-  if (toAisle === 1) notes.push('אדם אחד קם כשאתם יוצאים.');
+  if (s.cls === 'prem' && s.front) notes.push('First row: no seat in front of you, and the screen is on the partition.');
+  if (s.row === 21) notes.push('First row of the cabin, with extra legroom.');
+  if (s.row === 35) notes.push(s.wall ? 'Exit row. The door sticks out and takes some of the legroom.' : 'Exit row, with plenty of legroom.');
+  if (s.row === 37 && 'DFG'.includes(s.letter)) notes.push('No row in front of you, so there is extra legroom.');
+  if (s.row === 29 || s.row === 30) notes.push('A block of just three seats, next to the lavatories.');
+  if (s.row >= 49) notes.push('The tail narrows here, so there is only a middle block.');
+  if (toAisle === 2) notes.push('Two people get up when you leave.');
+  if (toAisle === 1) notes.push('One person gets up when you leave.');
   return { place, aisle, toAisle, lav, notes, legroom: s.front && s.cls === 'eco' };
 }

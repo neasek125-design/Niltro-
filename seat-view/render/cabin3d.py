@@ -1,28 +1,28 @@
 from lib3d import *
 def materials(mood):
     M={}
-    STITCH['m']=mat('thread','#8d98a6',.75)
-    M['fab']=mat('fab','#6d86a3',.95,tex='poly_wool_herringbone',scale=3.7,bump=.62,bright=2.3,sheen=.12,soft=.5)
-    M['fab2']=mat('fab2','#3f5168',.95,tex='poly_wool_herringbone',scale=3.7,bump=.62,bright=2.3,sheen=.12,soft=.5)
-    M['lea']=mat('lea','#b08a68',.45,tex='brown_leather',scale=2.6,bump=.5,bright=7.5,rgh=.9,soft=.1)
+    STITCH['m']=mat('thread','#74777c',.75)
+    M['fab']=mat('fab','#a3a9b2',.95,tex='poly_wool_herringbone',scale=3.7,bump=.62,bright=2.3,sheen=.12,soft=.1,dots=(.019,.27,.55))
+    M['fab2']=mat('fab2','#7e8fab',.95,tex='poly_wool_herringbone',scale=3.7,bump=.62,bright=2.3,sheen=.12,soft=.1,dots=(.019,.27,.6))
+    M['lea']=mat('lea','#84878c',.42,tex='brown_leather',scale=2.6,bump=.42,bright=7.5,rgh=.85,soft=.06)
     M['nav']=mat('nav','#2c3a4c',.45,tex='brown_leather',scale=2.6,bump=.5,bright=7.5,rgh=.9,soft=.1)
-    M['pipe']=mat('pipe','#9a7b5e',.5)
-    M['shell']=mat('shell','#a7a9aa',.42,noise=.25); M['tray']=mat('tray','#bcbdbb',.38,noise=.3); M['blk']=mat('blk','#15171a',.5,noise=.3)
+    M['pipe']=mat('pipe','#3a3b3e',.5)
+    M['shell']=mat('shell','#d3d3d0',.42,noise=.25); M['tray']=mat('tray','#c6c6c2',.38,noise=.3); M['blk']=mat('blk','#15171a',.5,noise=.3)
     M['taupe']=mat('taupe','#75675b',.36,noise=.2,coat=.15); M['mesh']=mat('mesh','#23272c',.9,tex='terlenka',scale=3.7,bump=.6,bright=1.6)
     M['alu']=mat('alu','#c5c7c9',.3,1,noise=.15); M['steel']=mat('steel','#d2d2d0',.16,1)
-    M['wall']=mat('wall','#dedad2',.5,noise=.35); M['bin']=mat('bin','#efece6',.42,noise=.3); M['lam']=mat('lam','#cbc4b9',.6,tex='rough_linen',scale=2.2,bump=.15,bright=1.5)
+    M['wall']=mat('wall','#e6e4de',.5,noise=.35); M['bin']=mat('bin','#efece6',.42,noise=.3); M['lam']=mat('lam','#cbc4b9',.6,tex='rough_linen',scale=2.2,bump=.15,bright=1.5)
     M['carpet']=mat('carpet','#6f7f9c',1,tex='dirty_carpet',scale=1.67,bump=1,bright=8); M['wood']=mat('wood','#6b4a33',.35,tex='american_walnut_veneer',scale=1,tint=.35,bright=2,rgh=.6,coat=.35)
-    M['glass']=mat('glass','#050608',.06,coat=1); M['paper']=mat('paper','#e9e6df',.6); M['card']=mat('card','#c9583a',.4)
+    M['glass']=mat('glass','#050608',.06,coat=1); M['paper']=mat('paper','#e9e6df',.6); M['card']=mat('card','#2c4a86',.4); M['cloth']=mat('cloth','#f1f0ec',.95,tex='stretch_poplin',scale=5,bump=.35,bright=1.9,sheen=.15); M['blan']=mat('blan','#31425f',1,tex='wool_boucle',scale=4,bump=.8,bright=2.2,sheen=.4); M['wrap']=mat('wrap','#7a7e85',.95,tex='poly_wool_herringbone',scale=3.7,bump=.6,bright=2.3)
     M['linen']=mat('linen','#efece6',.95,tex='stretch_poplin',scale=3.5,bump=.4,bright=1.8,sheen=.2); M['belt']=mat('belt','#23292f',.7,tex='terlenka',scale=6,bump=.7,bright=1.6)
     M['china']=mat('china','#f2f0ec',.12,coat=.6)
-    led={'day':('#fff1df',46),'sunset':('#ffd6ae',15),'night':('#4f74ff',2.2)}[mood]; M['led']=emit('led',*led)
+    led={'day':('#fff6ec',46),'sunset':('#ffd6ae',15),'night':('#4f74ff',2.2)}[mood]; M['led']=emit('led',*led)
     M['lamp']=emit('lamp','#ffe2b8',4 if mood!='night' else 14); M['sign']=emit('sign','#ff9b32',2.2); M['icon']=emit('icon','#dfe8f0',1.2)
     # screen: quiet satellite-map look, no text so views can be mirrored
     m=bpy.data.materials.new('scr'); m.use_nodes=True; N=m.node_tree.nodes; K=m.node_tree.links; b=N['Principled BSDF']; b.inputs['Base Color'].default_value=(.004,.005,.007,1); b.inputs['Roughness'].default_value=.09; b.inputs['Coat Weight'].default_value=.6
     im=N.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(D+'/screen.png'); K.new(im.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=.9 if mood!='night' else .4; M['scr']=m
     return M
-def screen(name,w,h,M,col,X):
-    o=mesh(name,[(-w/2,-h/2,0),(w/2,-h/2,0),(w/2,h/2,0),(-w/2,h/2,0)],[(0,1,2,3)],M['scr'],col,X,False); uv=o.data.uv_layers.new()
+def screen(name,w,h,M,col,X,on=True):
+    o=mesh(name,[(-w/2,-h/2,0),(w/2,-h/2,0),(w/2,h/2,0),(-w/2,h/2,0)],[(0,1,2,3)],M['scr' if on else 'glass'],col,X,False); uv=o.data.uv_layers.new()
     for i,c in enumerate([(0,0),(1,0),(1,1),(0,1)]): uv.data[i].uv=c
     return o
 def belt(M,col,w,y,z):
@@ -41,18 +41,21 @@ def coach(M,w,sp,big,name,rec=0,parts='all',seed=1):
     pad('pan',w,.5,.075,fab,c,T(0,.43,-.07,math.pi/2+.07),p=7,sx=(-w*.36,w*.36),sy=(-.2,),bend=cb,seed=seed,wr=.0022,back=.6)
     box('panbase',w-.03,.05,.42,M['blk'],c,T(0,.365,-.04,.05),.015)
     def bb(P):
-        u=P[:,0]/(w/2); q=P[:,1]; P=P.copy(); P[:,2]-=.026*np.abs(u)**4+.016*np.cos((q+.1)*7); P[:,0]*=1-.05*np.clip(q/.3,0,1)**2; return P
-    pad('back',w,.64,.055,fab,c,b(0,.33,-.005),p=7,sx=(-w*.35,w*.35),sy=(-.12,.12),bend=bb,seed=seed+1,wr=.002)
-    hw=.4 if big else .35
-    def hb(P): u=P[:,0]/(hw/2); P=P.copy(); P[:,2]-=(.075 if big else .045)*np.abs(u)**3; return P
-    pad('head',hw,.2,.036,M['lea'],c,b(0,.70,-.035),p=5,sy=(-.055,),bend=hb,seed=seed+2,wr=.0016,back=.8,groove=.006,piping=(M['pipe'],.0022))
-    # rear shell, monitor, tray, pocket
-    def sb(P): P=P.copy(); P[:,0]*=1-.05*np.clip(P[:,1]/.4,0,1)**2; return P
-    pad('rear',w+.014,.82,.042,M['shell'],c,b(0,.375,.055,0,math.pi),p=11,n=64,wr=0,round_=.07,bend=sb)
-    mw=w-.095; mh=mw*.6
-    box('bez',mw+.022,mh+.03,.014,M['glass'],c,b(0,.612,.098),.007); screen('scr',mw,mh-.004,M,c,b(0,.617,.1053))
-    box('usb',.016,.007,.004,M['blk'],c,b(mw/2-.03,.478,.0985),.001); box('usbl',.05,.018,.005,M['taupe'],c,b(mw/2-.03,.478,.097),.004)
-    box('tray',w-.035,.215,.016,M['tray'],c,b(0,.35,.103),.012,5); box('trayin',w-.075,.165,.002,M['shell'],c,b(0,.345,.1115),.001)
+        u=P[:,0]/(w/2); q=P[:,1]; P=P.copy(); P[:,2]-=.026*np.abs(u)**4+.016*np.cos((q+.1)*7); return P
+    pad('back',w,.80,.055,fab,c,b(0,.405,-.005),p=6,sx=(-w*.37,w*.37),sy=(-.17,.10),bend=bb,seed=seed+1,wr=.002,round_=.10,groove=.007,puff=.005)
+    hw=.40 if big else .365
+    def hb(P): u=P[:,0]/(hw/2); P=P.copy(); P[:,2]-=(.075 if big else .055)*np.abs(u)**3; return P
+    HD=b(0,.705,-.055); pad('head',hw,.205,.038,M['lea'],c,HD,p=4.2,sx=(-hw*.30,hw*.30),bend=hb,seed=seed+2,wr=.0014,back=.9,groove=.005,puff=.004,round_=.08); cover(M['cloth'],c,HD,hw,.205,.038,.9,4.2,.075 if big else .055,seed=seed)
+    # charcoal upholstery wraps round the edge, white shell set into it
+    pad('wrapb',w+.004,.80,.03,M['wrap'],c,b(0,.402,.028),p=9,wr=0,round_=.10,n=60,back=1)
+    pad('rear',w-.035,.75,.036,M['shell'],c,b(0,.375,.056,0,math.pi),p=9,n=64,wr=0,round_=.10)
+    if parts=='pillow':
+        pad('pillow',.40,.30,.062,M['cloth'],c,T(0,.60,.0,.42,0,.06)@T(0,0,0),p=2.4,n=60,seed=12,wr=.006,back=.8,round_=-.04)
+        for k in range(3): pad('blan',.34-.004*k,.25-.004*k,.012,M['blan'],c,T(.01,.49+.021*k,-.13,math.pi/2,0,0),p=9,n=34,seed=20+k,wr=.002,back=.8,round_=.02)
+    mw=w-.12; mh=mw*.6
+    box('bez',mw+.022,mh+.03,.014,M['glass'],c,b(0,.607,.092),.007); screen('scr',mw,mh-.004,M,c,b(0,.612,.0993),parts!='pillow')
+    box('usb',.016,.007,.004,M['blk'],c,b(mw/2-.03,.478,.0935),.001); box('usbl',.05,.018,.005,M['taupe'],c,b(mw/2-.03,.478,.092),.004)
+    box('tray',w-.05,.215,.016,M['tray'],c,b(0,.35,.103),.012,5); box('trayin',w-.09,.165,.002,M['shell'],c,b(0,.345,.1115),.001)
     box('latchp',.06,.03,.006,M['shell'],c,b(0,.466,.099),.003); box('latch',.018,.05,.012,M['alu'],c,b(0,.452,.112),.005)
     def pk(P): P=P.copy(); P[:,2]+=.016*np.clip((P[:,1]+.02)/.1,0,1)*(1-(P[:,0]/(w/2))**2); return P
     box('mag',.2,.24,.005,M['paper'],c,b(-.04,.15,.108,.03,0,.02),.001); box('card',.15,.23,.002,M['card'],c,b(.07,.16,.113,.04,0,-.03),.0005)

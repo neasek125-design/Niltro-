@@ -1,11 +1,7 @@
-from PIL import Image,ImageDraw,ImageFilter
-import numpy as np
-W,H=1024,600; rs=np.random.RandomState(3)
-n=sum(np.asarray(Image.fromarray((rs.rand(6*2**k,10*2**k)*255).astype('uint8')).resize((W,H),3),float)/255/2**k for k in range(5)); n=(n-n.min())/(n.max()-n.min())
-land=np.clip((n-.55)*22,0,1)[...,None]; sea=np.array([8,22,38])+n[...,None]*[5,12,18]; ld=np.array([30,46,58])+(n[...,None]-.5)*[26,26,24]
-im=Image.fromarray(np.clip(sea*(1-land)+ld*land,0,255).astype('uint8')); g=Image.new('RGBA',(W*2,H*2)); d=ImageDraw.Draw(g); p=[]
-for i in range(101):
-    t=i/100; p.append((2*((1-t)**2*880+2*t*(1-t)*520+t*t*140),2*((1-t)**2*330+2*t*(1-t)*20+t*t*300)))
-d.line(p,fill=(255,255,255,90),width=6); d.line(p[:46],fill=(255,190,120,255),width=9,joint='curve')
-for q in(p[0],p[-1]): d.ellipse([q[0]-13,q[1]-13,q[0]+13,q[1]+13],fill=(255,255,255,255))
-q=p[45]; d.ellipse([q[0]-20,q[1]-20,q[0]+20,q[1]+20],fill=(255,190,120,255)); im.paste(g.resize((W,H),1),(0,0),g.resize((W,H),1)); im.save('screen.png')
+from PIL import Image,ImageDraw,ImageEnhance
+# seat screen: a real cloud photo (CC0, Harry Knight, Wikimedia Commons) with a thin progress bar; no text, so views can be mirrored
+a=Image.open('scr.jpg').convert('RGB'); w,h=a.size; H=int(w*.586); a=a.crop((int(w*.34),int(h*.05),w,int(h*.05)+int(w*.66*.586))).resize((1024,600),1); a=ImageEnhance.Color(a).enhance(1.15)
+o=Image.new('RGBA',a.size); d=ImageDraw.Draw(o)
+for y in range(200): d.line([(0,400+y),(1024,400+y)],fill=(6,16,40,int(y*.85)))
+d.rounded_rectangle([64,540,960,546],3,fill=(255,255,255,90)); d.rounded_rectangle([64,540,470,546],3,fill=(255,255,255,235)); d.ellipse([460,533,480,553],fill=(255,255,255,255))
+a.paste(o,(0,0),o); a.save('screen.png')

@@ -57,8 +57,10 @@ def pad(name,w,h,t,mat,col=None,M=None,p=6,sx=(),sy=(),n=70,groove=.010,puff=.00
             f-=e*(.25+ed)*wr*rs.uniform(.4,1.5)*np.exp(-(X/rs.uniform(.02,.06))**2-(Y/rs.uniform(.0035,.008))**2)
     A=np.stack([x,y,-f],-1).reshape(-1,3); B=np.stack([x,y,t*back*e],-1).reshape(-1,3); P=np.r_[A,B]
     if bend is not None: P=bend(P)
+    PUV=np.r_[np.stack([x,y,0*x],-1).reshape(-1,3),np.stack([x,y,0*x],-1).reshape(-1,3)]
     G=grid(nu,nv); F=[q[::-1] for q in G]+[tuple(i+nu*nv for i in q) for q in G]
     o=mesh(name,P,F,mat,col,M,True,[('WELD',dict(merge_threshold=.00005))])
+    at=o.data.attributes.new('puv','FLOAT_VECTOR','POINT'); at.data.foreach_set('vector',PUV.astype(np.float32).ravel())
     if wr and STITCH.get('m') is not None and (len(sx) or len(sy)):
         g=P[:nu*nv].reshape(nv,nu,3); V=[];Q=[]
         def run(pts):
@@ -94,7 +96,7 @@ def place(col,x,y,z,ry=0,mirror=False):
     S.collection.objects.link(o); return o
 # ---- materials ----
 def lin(h): h=h.lstrip('#'); return [((int(h[i:i+2],16)/255+.055)/1.055)**2.4 if int(h[i:i+2],16)>10 else int(h[i:i+2],16)/3294 for i in(0,2,4)]+[1]
-def mat(name,color,rough=.5,metal=0,tex=None,scale=1,bump=0,tint=1,sheen=0,coat=0,bright=1,noise=0,spec=.5,rgh=None,sub=0,soft=0):
+def mat(name,color,rough=.5,metal=0,tex=None,scale=1,bump=0,tint=1,sheen=0,coat=0,bright=1,noise=0,spec=.5,rgh=None,sub=0,soft=0,dots=None):
     m=bpy.data.materials.new(name); m.use_nodes=True; N=m.node_tree.nodes; K=m.node_tree.links; b=N.get('Principled BSDF')
     b.inputs['Base Color'].default_value=lin(color); b.inputs['Roughness'].default_value=rough; b.inputs['Metallic'].default_value=metal; b.inputs['Sheen Weight'].default_value=sheen; b.inputs['Coat Weight'].default_value=coat; b.inputs['Coat Roughness'].default_value=.08; b.inputs['Specular IOR Level'].default_value=spec
     co=N.new('ShaderNodeTexCoord')
@@ -114,6 +116,9 @@ def mat(name,color,rough=.5,metal=0,tex=None,scale=1,bump=0,tint=1,sheen=0,coat=
             q=N.new('ShaderNodeMapRange'); [setattr(q.inputs[x_],'default_value',y_) for x_,y_ in zip(('From Min','From Max','To Min','To Max'),(a,b,c_,d_))]; K.new(o,q.inputs['Value']); return q.outputs[0]
         # colour drifts a little with handling, and single threads catch the light
         w1=rng(noise_(6,5),.3,.7,.86,1.1); vm=N.new('ShaderNodeVectorMath'); vm.operation='SCALE'; K.new(mx.outputs[2],vm.inputs[0]); K.new(w1,vm.inputs['Scale']); K.new(vm.outputs[0],b.inputs['Base Color'])
+        if dots:     # woven-in dot pattern: (pitch m, radius 0..1, brightness)
+            at=N.new('ShaderNodeAttribute'); at.attribute_name='puv'; m2=N.new('ShaderNodeMapping'); m2.inputs['Rotation'].default_value=(0,0,.7854); m2.inputs['Scale'].default_value=(1/dots[0],)*3; K.new(at.outputs['Vector'],m2.inputs[0]); vo=N.new('ShaderNodeTexVoronoi'); vo.voronoi_dimensions='2D'; vo.inputs['Randomness'].default_value=0; K.new(m2.outputs[0],vo.inputs['Vector'])
+            v2=N.new('ShaderNodeVectorMath'); v2.operation='SCALE'; K.new(vm.outputs[0],v2.inputs[0]); K.new(rng(vo.outputs['Distance'],dots[1]-.06,dots[1]+.06,dots[2],1),v2.inputs['Scale']); K.new(v2.outputs[0],b.inputs['Base Color'])
         if bump:
             bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=min(1,bump*1.5); bp.inputs['Distance'].default_value=.0014; K.new(bw.outputs[0],bp.inputs['Height'])
             if soft:
@@ -127,3 +132,12 @@ def mat(name,color,rough=.5,metal=0,tex=None,scale=1,bump=0,tint=1,sheen=0,coat=
     return m
 def emit(name,color,s):
     m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(0,0,0,1); b.inputs['Emission Color'].default_value=lin(color); b.inputs['Emission Strength'].default_value=s; return m
+
+def cover(mat,col,M,hw,h,t,back,p,bk,w=.23,drop=.125,seed=1):
+    """white headrest cloth draped over the top of a headrest pad (same frame as that pad)"""
+    e=lambda y: np.clip(1-np.abs(y/(h/2))**p,0,1)**(1/2.2); n=46; yy=np.linspace(h/2-drop,h/2-.0004,n); front=np.stack([yy,-t*e(yy)-.0028],-1); yb=np.linspace(h/2-.0004,h/2-.06,18); bkp=np.stack([yb,t*back*e(yb)+.0028],-1)
+    top=np.array([[h/2+.0035,-.004],[h/2+.0045,0],[h/2+.0035,.004]]); L_=np.r_[front,top,bkp]; m=len(L_); u=np.linspace(-1,1,40); rs=np.random.RandomState(seed); V=[]
+    for j,(y,z) in enumerate(L_):
+        for a in u:
+            x=a*w/2; q=z-bk*abs(x/(hw/2))**3; loose=np.clip(1-j/n,0,1); V.append((x+rs.normal(0,.0002),y-.004*loose*abs(a)**3,q-.004*loose*(.5+.5*math.sin(a*5+seed))*loose-.0012*math.sin(a*13+seed+j*.05)*loose))
+    mesh('cover',V,grid(40,m),mat,col,M,True,[('SOLIDIFY',dict(thickness=.0016,offset=-1)),('SUBSURF',dict(levels=1,render_levels=1))])
