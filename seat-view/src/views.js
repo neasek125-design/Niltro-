@@ -3,6 +3,8 @@ import { seats } from './layout.js';
 const MIRROR = { K: 'A', J: 'B', H: 'C', G: 'D' };
 export async function loadIndex() { return new Set(await (await fetch('pano/index.json')).json()); }
 export function viewFor(s, have, bed) {
+  // the three-seat block in rows 29-30 has no A side to mirror, so it has renders of its own
+  if (!bed && s.row > 28 && s.row < 31) for (const id of [s.id, '30' + s.letter]) if (have.has(id)) return { id, flip: false, exact: id === s.id };
   const l = MIRROR[s.letter] || s.letter, flip = l !== s.letter, tail = bed ? '_bed' : '';
   const own = s.row + l, options = [own];
   if (s.cls === 'biz') options.push((s.even ? 4 : 3) + l, (s.even ? 2 : 3) + l);
