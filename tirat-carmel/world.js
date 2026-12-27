@@ -1,6 +1,6 @@
 // העולם: קרקע מצילום הלוויין, כבישים ומדרכות אמיתיים, מבנים וריהוט רחוב
 import * as THREE from 'three';
-import { mulberry, tex, U, Mesher, clamp } from './core.js';
+import { mulberry, tex, U, Mesher, FA, clamp } from './core.js';
 import { bakeModules, LAYERS, FAMG, ACCENT, PLASTER } from './houses.js';
 
 const CHUNK = (city) => city.ch * city.cell;
@@ -10,7 +10,7 @@ export async function loadTextures(low, step, renderer) {
   const L = ['asphalt_d', 'asphalt_n', 'grass_d', 'grass_n', 'sand_d', 'rock_d', 'rock_n', 'dirt_d', 'dirt_n', 'pave_d', 'pave_n', 'plaster_d', 'plaster_n', 'stone_d', 'stone_n', 'roof_d', 'roof_n', 'conc_d', 'bark_d', 'wall_d', 'wall_n'];
   const T = {}; await Promise.all(L.map(async (n) => { T[n] = await tex(n, n.endsWith('_d'), { half: low }); step?.(1 / (L.length + 3)); }));
   for (const [k, u, s] of [['sat', 'data/ground_dec2026.jpg', 1], ['mix', 'data/ground_mix.png', 0]]) { T[k] = await new THREE.TextureLoader().loadAsync(u); if (s) T[k].colorSpace = THREE.SRGBColorSpace; T[k].anisotropy = 4; step?.(1 / (L.length + 3)); }
-  T.leaves = await tex('leaves', true, { rep: false }); step?.(1 / (L.length + 3));
+  T.leaves = await tex('leaves', true, { rep: false, half: low }); step?.(1 / (L.length + 3));
   const S = low ? 256 : 512, A = new Uint8Array(S * S * 4 * LAYERS), N = new Uint8Array(S * S * 4 * LAYERS); bakeModules(renderer, A, N, S);
   const arr = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, LAYERS); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
   T.facA = arr(A, true); T.facN = arr(N, false); T.signs = signAtlas(); return T;
@@ -175,6 +175,7 @@ export async function buildBuildings(city, G, T, scene, step) {
     if (bi % 500 === 0) { step?.(500 / city.buildings.length); await tick(); }
     const [si, floors, ring, shop] = city.buildings[bi], rings = Array.isArray(ring) ? ring : [ring], style = STY[si], R = rings.map((n) => { const r = []; for (let i = 0; i < n; i++, o++) r.push([pts[o * 2] / 10, pts[o * 2 + 1] / 10]); return r; }), P = R[0], r = mulberry(bi * 7919 + 13);
     let lo = 1e9, hi = -1e9, mx = 0, mz = 0, x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; for (const [x, z] of P) { const y = G.y(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); mx += x / P.length; mz += z / P.length; x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); }
+    if (city.crop && Math.hypot(mx, mz) > city.crop && (style === 'house' || style === 'shed' || style === 'industrial')) continue;
     const C = get(mx, mz), col = PAL[style][Math.floor(r() * PAL[style].length)].map((v) => clamp(v * (.94 + r() * .1), 0, 1)), y0 = Math.min(hi, lo + 3) + .12, big = style === 'industrial' || style === 'mall', FH = big ? 4.2 : style === 'shed' ? 2.7 : FLOOR, top = y0 + floors * FH, area = Math.abs(THREE.ShapeUtils.area(P.map((p) => new THREE.Vector2(...p))));
     const b = { P, R, x: mx, z: mz, y0, top, style, floors, x1, x2, z1, z2, i: bi, FH, col, cols: [], seed: (bi % 97) / 100 }; list.push(b);
     for (let gx = Math.floor((x1 - 1) / GS); gx <= Math.floor((x2 + 1) / GS); gx++) for (let gz = Math.floor((z1 - 1) / GS); gz <= Math.floor((z2 + 1) / GS); gz++) { const k = gx + ',' + gz; (grid.get(k) || grid.set(k, []).get(k)).push(b); }
@@ -211,7 +212,7 @@ export async function buildBuildings(city, G, T, scene, step) {
         C.f.quad([q[0] - n[0] * .18, top, q[1] - n[2] * .18], [q[0] - n[0] * .18, top + parapet, q[1] - n[2] * .18], [a[0] - n[0] * .18, top + parapet, a[1] - n[2] * .18], [a[0] - n[0] * .18, top, a[1] - n[2] * .18], [-n[0], 0, -n[2]], [0, 0, 0, .3, L / 3, .3, L / 3, 0], [.8, .78, .74]); }
     }
     // roof
-    const yR = top + .02, flat = () => { const cts = R.map((q) => q.map((p) => new THREE.Vector2(p[0], p[1]))), tri = THREE.ShapeUtils.triangulateShape(cts[0], cts.slice(1)), all = cts.flat(), base = C.f.v, shade = big ? [.78, .79, .80] : r() < .5 ? [1.5, 1.48, 1.42] : [.95, .92, .86]; for (const v of all) { C.f.p.push(v.x, yR, v.y); C.f.n.push(0, 1, 0); C.f.u.push(v.x / 4, v.y / 4); C.f.c.push(...shade); } C.f.v += all.length; for (const t of tri) { const [i, j, k] = t, cr = (all[j].x - all[i].x) * (all[k].y - all[i].y) - (all[j].y - all[i].y) * (all[k].x - all[i].x); C.f.i.push(base + i, base + (cr > 0 ? k : j), base + (cr > 0 ? j : k)); } };
+    const yR = top + .02, flat = () => { const cts = R.map((q) => q.map((p) => new THREE.Vector2(p[0], p[1]))), tri = THREE.ShapeUtils.triangulateShape(cts[0], cts.slice(1)), all = cts.flat(), base = C.f.v, shade = big ? [.78, .79, .80] : r() < .5 ? [1.5, 1.48, 1.42] : [.95, .92, .86]; for (const v of all) { C.f.p.push(v.x, yR, v.y); C.f.nrm(0, 1, 0); C.f.u.push(v.x / 4, v.y / 4); C.f.c.push(...shade); } C.f.v += all.length; for (const t of tri) { const [i, j, k] = t, cr = (all[j].x - all[i].x) * (all[k].y - all[i].y) - (all[j].y - all[i].y) * (all[k].x - all[i].x); C.f.i.push(base + i, base + (cr > 0 ? k : j), base + (cr > 0 ? j : k)); } };
     if (hip) hipRoof(C.t, obb, top - .05, .5, r() < .15 ? [.62, .60, .58] : [.92 + r() * .2, .80 + r() * .1, .80], C.f); else flat();
     if (near || mx < 2400) {
       const inR = (t = 1) => { for (let k = 0; k < 12; k++) { const u = (r() - .5) * (obb.w - 2.4) * t, v = (r() - .5) * (obb.d - 2.4) * t, x = obb.x + obb.c * u - obb.s * v, z = obb.z + obb.s * u + obb.c * v; if (inside(P, x, z)) return [x, z]; } return null; };
@@ -243,13 +244,13 @@ function hipRoof(M, o, y, e, col, F) {
   F.quad(P(-L, -D, 0), P(L, -D, 0), P(L, D, 0), P(-L, D, 0), [0, -1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [1.3, 1.25, 1.15]);
 }
 // --- walls: compact attributes, one quad per bay column
-const newWall = () => ({ p: [], n: [], u: [], c: [], m: [], b: [], i: [], v: 0 });
+const newWall = () => ({ p: new FA(), n: new FA(Int8Array), u: new FA(), c: new FA(Uint8Array), m: new FA(), b: new FA(), i: new FA(Uint32Array), v: 0 });
 function hideNear(s, t) { s.uniforms.tNear = { value: t }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aB; uniform sampler2D tNear;').replace('#include <project_vertex>', '#include <project_vertex>\nif ( aB >= 0.0 && texelFetch( tNear, ivec2( int( aB ) % 128, int( aB ) / 128 ), 0 ).r > 0.5 ) gl_Position = vec4( 0.0, 0.0, 3.0, 1.0 );'); }
 function wq(W, a, dx, dz, s0, s1, y0, y1, n, mod, u0, u1, v0, v1, col, mat, seed, cs = 0, bi = -1) {
   if (y1 - y0 < .02) return; const ax = a[0] + dx * s0, az = a[1] + dz * s0, bx = a[0] + dx * s1, bz = a[1] + dz * s1; W.p.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az); v0 += .0012; v1 -= .0012; W.u.push(u1, v0, u0, v0, u0, v1, u1, v1);
   for (let i = 0; i < 4; i++) { W.n.push(n[0] * 127, 0, n[2] * 127, 0); W.c.push(col[0] * 255, col[1] * 255, col[2] * 255, 255); W.m.push(mod, mat, seed, cs); W.b.push(bi); } const v = W.v; W.i.push(v, v + 2, v + 1, v, v + 3, v + 2); W.v += 4;
 }
-function wallGeo(W) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(W.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(W.n), 4, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(W.u, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(W.c), 4, true)); g.setAttribute('aMod', new THREE.Float32BufferAttribute(W.m, 4)); g.setAttribute('aB', new THREE.Float32BufferAttribute(W.b, 1)); g.setIndex(new THREE.Uint32BufferAttribute(W.i, 1)); g.computeBoundingSphere(); return g; }
+function wallGeo(W) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(W.p.take(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(W.n.take(), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(W.u.take(), 2)); g.setAttribute('aCol', new THREE.BufferAttribute(W.c.take(), 4, true)); g.setAttribute('aMod', new THREE.BufferAttribute(W.m.take(), 4)); g.setAttribute('aB', new THREE.BufferAttribute(W.b.take(), 1)); g.setIndex(new THREE.BufferAttribute(W.i.take(), 1)); g.computeBoundingSphere(); return g; }
 
 function facadeMat(T, nearTex) {
   const m = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 });
@@ -297,12 +298,12 @@ function balconyGeo(kind) { // unit width, 1.45 m deep, faces +z after rotation
 }
 function solarHeater() { // דוד שמש
   const parts = new Mesher(), W = [.94, .94, .92], P = [.035, .05, .085];
-  const cyl = new THREE.CylinderGeometry(.29, .29, 1.25, 14).toNonIndexed(), p = cyl.attributes.position, n = cyl.attributes.normal; for (let i = 0; i < p.count; i += 3) { for (let k = 0; k < 3; k++) { parts.p.push(p.getX(i + k), p.getY(i + k) + 1.35, p.getZ(i + k) - .3); parts.n.push(n.getX(i + k), n.getY(i + k), n.getZ(i + k)); parts.u.push(0, 0); parts.c.push(...W); parts.i.push(parts.v++); } }
+  const cyl = new THREE.CylinderGeometry(.29, .29, 1.25, 14).toNonIndexed(), p = cyl.attributes.position, n = cyl.attributes.normal; for (let i = 0; i < p.count; i += 3) { for (let k = 0; k < 3; k++) { parts.p.push(p.getX(i + k), p.getY(i + k) + 1.35, p.getZ(i + k) - .3); parts.nrm(n.getX(i + k), n.getY(i + k), n.getZ(i + k)); parts.u.push(0, 0); parts.c.push(...W); parts.i.push(parts.v++); } }
   const a = .72, c = Math.cos(a), s = Math.sin(a), Q = (x, u, k) => [x, .2 + u * s + k * c, .95 - u * c + k * s]; parts.quad(Q(-1, 0, 0), Q(1, 0, 0), Q(1, 1.45, 0), Q(-1, 1.45, 0), [0, c, s], [0, 0, 1, 0, 1, 1, 0, 1], P); parts.quad(Q(1, 0, -.08), Q(-1, 0, -.08), Q(-1, 1.45, -.08), Q(1, 1.45, -.08), [0, -c, -s], [0, 0, 1, 0, 1, 1, 0, 1], [.6, .6, .6]);
   parts.quad(Q(-1, 0, -.08), Q(1, 0, -.08), Q(1, 0, 0), Q(-1, 0, 0), [0, -s, c], [0, 0, 1, 0, 1, 1, 0, 1], [.7, .7, .7]); for (const x of [-.6, .6]) parts.box(x, .6, -.3, .05, 1.2, .05, 0, [.6, .6, .6]); return parts.geo();
 }
 function roofTank() { // a pair of upright white boilers on an iron stand, a flat collector, a dish - the skyline of every old block
-  const M = new Mesher(), put = (g, x, y, z, c, rx = 0) => { const q = g.toNonIndexed(); q.rotateX(rx); q.translate(x, y, z); const p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) { M.p.push(p.getX(i), p.getY(i), p.getZ(i)); M.n.push(n.getX(i), n.getY(i), n.getZ(i)); M.u.push(0, 0); M.c.push(...c); M.i.push(M.v++); } };
+  const M = new Mesher(), put = (g, x, y, z, c, rx = 0) => { const q = g.toNonIndexed(); q.rotateX(rx); q.translate(x, y, z); const p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) { M.p.push(p.getX(i), p.getY(i), p.getZ(i)); M.nrm(n.getX(i), n.getY(i), n.getZ(i)); M.u.push(0, 0); M.c.push(...c); M.i.push(M.v++); } };
   for (const x of [-.42, .42]) { put(new THREE.CylinderGeometry(.3, .3, 1.35, 14), x, 1.55, 0, [.9, .9, .87]); put(new THREE.CylinderGeometry(.1, .3, .1, 14), x, 2.27, 0, [.8, .8, .77]); for (const s of [-1, 1]) for (const t of [-1, 1]) M.box(x + s * .22, .44, t * .22, .04, .88, .04, 0, [.42, .38, .33]); M.box(x, .88, 0, .55, .04, .55, 0, [.42, .38, .33]); }
   const a = .72, c = Math.cos(a), s = Math.sin(a), Q = (x, u) => [x, .15 + u * s, 1.75 - u * c]; for (const x of [-.98, .02]) { M.quad(Q(x, 0), Q(x + .94, 0), Q(x + .94, 1.8), Q(x, 1.8), [0, c, s], [0, 0, 1, 0, 1, 1, 0, 1], [.03, .045, .08]); M.quad(Q(x + .94, 0), Q(x, 0), Q(x, 1.8), Q(x + .94, 1.8), [0, -c, -s], [0, 0, 1, 0, 1, 1, 0, 1], [.55, .55, .55]); }
   M.box(1.25, .7, -.2, .04, 1.4, .04, 0, [.5, .5, .5]); put(new THREE.SphereGeometry(.42, 12, 5, 0, 6.2832, 0, .75), 1.25, 1.25, .1, [.82, .82, .8], -1.9); return M.geo();

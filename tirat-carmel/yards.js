@@ -10,7 +10,7 @@ export function planYards(city, G, T, Q) {
   // the lawn mask
   const c = document.createElement('canvas'); c.width = MW; c.height = MH; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#000'; x.fillRect(0, 0, MW, MH); x.lineJoin = 'round';
   for (const [st, , P] of polys) { const w = { house: 9, shikun: 26, apart: 24, tower: 26, public: 26, office: 16, mall: 10 }[st]; if (!w) continue; x.beginPath(); P.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a - X0) / K, (b - Z0) / K)); x.closePath(); for (const [k, al] of [[1, .4], [.62, .55], [.3, .7]]) { x.strokeStyle = `rgba(255,255,255,${al})`; x.lineWidth = w * k / K * 1.3; x.stroke(); } }
-  const im = x.getImageData(0, 0, MW, MH).data, m = new Uint8Array(MW * MH); for (let i = 0; i < m.length; i++) m[i] = im[i * 4];
+  const im = x.getImageData(0, 0, MW, MH).data, m = new Uint8Array(MW * MH); for (let i = 0; i < m.length; i++) m[i] = im[i * 4]; c.width = c.height = 1;
   const t = new THREE.DataTexture(m, MW, MH, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; T.yard = t; T.yardBox = new THREE.Vector4(X0, Z0, MW * K, MH * K);
   T.yardAt = (px, pz) => { const i = Math.floor((px - X0) / K), j = Math.floor((pz - Z0) / K); return i < 0 || j < 0 || i >= MW || j >= MH ? 0 : m[j * MW + i] / 255; };
   // hedges and trees

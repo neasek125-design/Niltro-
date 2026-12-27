@@ -26,13 +26,14 @@ export async function loadPack(url, onProgress) {
   return meta;
 }
 
-const texLoader = new THREE.TextureLoader();
+const texLoader = new THREE.TextureLoader(); let busy = 0; const line = [];
+const turn = (f) => new Promise((ok, no) => { const run = () => { busy++; f().then(ok, no).finally(() => { busy--; line.shift()?.(); }); }; busy < 4 ? run() : line.push(run); }); // a few pictures at a time
 export let maxAniso = 8;
 export const setAniso = (n) => { maxAniso = n; };
-export const tex = (name, srgb, { rep = true, half = false } = {}) => new Promise((ok, no) => texLoader.load(`assets/${name}.webp`, (t) => {
-  if (half) { const c = document.createElement('canvas'); c.width = t.image.width / 2; c.height = t.image.height / 2; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; }
+export const tex = (name, srgb, { rep = true, half = false } = {}) => turn(() => new Promise((ok, no) => texLoader.load(`assets/${name}.webp`, (t) => {
+  if (half) { const c = document.createElement('canvas'); c.width = t.image.width / 2; c.height = t.image.height / 2; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image.src = ''; t.image = c; }
   if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; ok(t);
-}, undefined, () => no(new Error('texture ' + name))));
+}, undefined, () => no(new Error('texture ' + name)))));
 
 // ---- one sun, two shadow maps: a sharp one that follows the player and a static one for the whole city
 export function patchChunks() {
@@ -91,15 +92,27 @@ export function finish(m) {
   m.customProgramCacheKey = () => key;
 }
 
-// growing buffers for merged geometry
+// growing buffers for merged geometry: typed, because plain arrays of millions of numbers are what kills a phone browser
+export class FA {
+  constructor(T = Float32Array) { this.a = new T(96); this.length = 0; }
+  push(...v) { const n = this.length + v.length; if (n > this.a.length) { const b = new this.a.constructor(Math.max(n, Math.ceil(this.a.length * 1.6))); b.set(this.a); this.a = b; } for (let i = 0; i < v.length; i++) this.a[this.length + i] = v[i]; this.length = n; return n; }
+  take() { const r = this.a.slice(0, this.length); this.a = null; return r; }
+}
+// once a static mesh or a picture is on the graphics card, its copy in page memory is dead weight
+const drop = function () { this.array = null; };
+export function freeAfterUpload(roots, T) {
+  for (const g of roots) g.traverse((o) => { const q = o.geometry; if (!q || o.isSkinnedMesh || (o.isInstancedMesh && !o.frustumCulled)) return; if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); o.instanceMatrix.onUpload(drop); o.instanceColor?.onUpload(drop); } if (!q.boundingSphere) q.computeBoundingSphere(); for (const a of [...Object.values(q.attributes), q.index]) if (a && !a.isInterleavedBufferAttribute) a.onUpload(drop); });
+  for (const t of Object.values(T)) if (t?.isTexture) t.onUpdate = () => { const im = t.source.data; if (im?.getContext) im.width = im.height = 1; t.source.data = null; t.onUpdate = null; };
+}
 export class Mesher {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.v = 0; }
-  quad(a, b, c, d, n, uv, col) { for (const q of [a, b, c, d]) { this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); if (col) this.c.push(col[0], col[1], col[2]); } this.u.push(...uv); const v = this.v; this.i.push(v, v + 1, v + 2, v, v + 2, v + 3); this.v += 4; }
+  constructor() { this.p = new FA(); this.n = new FA(Int8Array); this.u = new FA(); this.c = new FA(); this.i = new FA(Uint32Array); this.v = 0; }
+  quad(a, b, c, d, n, uv, col) { for (const q of [a, b, c, d]) { this.p.push(q[0], q[1], q[2]); this.nrm(n[0], n[1], n[2]); if (col) this.c.push(col[0], col[1], col[2]); } this.u.push(...uv); const v = this.v; this.i.push(v, v + 1, v + 2, v, v + 2, v + 3); this.v += 4; }
   box(cx, cy, cz, sx, sy, sz, rot, col, skipBottom = true) {
     const c = Math.cos(rot), s = Math.sin(rot), P = (x, y, z) => [cx + x * c - z * s, cy + y, cz + x * s + z * c], X = sx / 2, Y = sy / 2, Z = sz / 2, N = (x, z) => [x * c - z * s, 0, x * s + z * c];
     this.quad(P(-X, -Y, Z), P(X, -Y, Z), P(X, Y, Z), P(-X, Y, Z), N(0, 1), [0, 0, sx, 0, sx, sy, 0, sy], col); this.quad(P(X, -Y, -Z), P(-X, -Y, -Z), P(-X, Y, -Z), P(X, Y, -Z), N(0, -1), [0, 0, sx, 0, sx, sy, 0, sy], col);
     this.quad(P(X, -Y, Z), P(X, -Y, -Z), P(X, Y, -Z), P(X, Y, Z), N(1, 0), [0, 0, sz, 0, sz, sy, 0, sy], col); this.quad(P(-X, -Y, -Z), P(-X, -Y, Z), P(-X, Y, Z), P(-X, Y, -Z), N(-1, 0), [0, 0, sz, 0, sz, sy, 0, sy], col);
     this.quad(P(-X, Y, Z), P(X, Y, Z), P(X, Y, -Z), P(-X, Y, -Z), [0, 1, 0], [0, 0, sx, 0, sx, sz, 0, sz], col); if (!skipBottom) this.quad(P(-X, -Y, -Z), P(X, -Y, -Z), P(X, -Y, Z), P(-X, -Y, Z), [0, -1, 0], [0, 0, sx, 0, sx, sz, 0, sz], col);
   }
-  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.v > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeBoundingSphere(); return g; }
+  nrm(x, y, z) { const l = 127 / Math.max(1, Math.abs(x), Math.abs(y), Math.abs(z)); this.n.push(Math.round(x * l), Math.round(y * l), Math.round(z * l), 0); }
+  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p.take(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.take(), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(this.u.take(), 2)); if (this.c.length) g.setAttribute('color', new THREE.BufferAttribute(this.c.take(), 3)); const ix = this.i.take(); g.setIndex(new THREE.BufferAttribute(this.v > 65535 ? ix : new Uint16Array(ix), 1)); g.computeBoundingSphere(); return g; }
 }

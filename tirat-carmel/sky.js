@@ -27,7 +27,7 @@ export class Sky {
         gl_FragColor = vec4( c, 1.0 ); }` })); this.dome.frustumCulled = false; this.dome.renderOrder = 5; scene.add(this.dome);
   }
   async load(k) {
-    if (this.cache[k]) return this.cache[k]; const T = TIMES[k], [bg, hdr] = await Promise.all([tex('sky_' + T.sky, true, { rep: false }), loadBytes(`assets/sky_${T.sky}_env.json`).then((b) => new RGBELoader().setDataType(THREE.FloatType).parse(b))]); bg.wrapS = THREE.RepeatWrapping;
+    if (this.cache[k]) return this.cache[k]; const T = TIMES[k], [bg, hdr] = await Promise.all([tex('sky_' + T.sky, true, { rep: false, half: this.Q.low }), loadBytes(`assets/sky_${T.sky}_env.json`).then((b) => new RGBELoader().setDataType(THREE.FloatType).parse(b))]); bg.wrapS = THREE.RepeatWrapping;
     const w = hdr.width, h = hdr.height, s = hdr.data, o = new Float32Array(w * h * 4), dir = this.dir(T), u = Math.atan2(dir.z, dir.x) / 6.2831853 + .5, sh = T.u - u, off = Math.round(sh * w); let m = 0, wt = 0;
     // rotate the sky so its sun matches ours, replace the ground half, normalise mean radiance
     for (let j = 0; j < h / 2; j++) { const cw = Math.sin((j + .5) / h * Math.PI); for (let i = 0; i < w; i++) { const a = (j * w + i) * 4; m += (s[a] * .25 + s[a + 1] * .65 + s[a + 2] * .1) * cw; wt += cw; } } const g = 1 / (m / wt); this.lastNorm = g;
