@@ -106,3 +106,4 @@ body:not([data-view=hero]) #credits{display:none}
 body[data-view=land] #pick{transform:translateY(calc(100vh - 230px)) scale(1.6);opacity:1}
 body:not([data-view=map]):not([data-view=land]) #pick{opacity:0;transform:translateY(calc(100vh - 230px)) scale(1.3)}
 body:is([data-view=hero],[data-view=load]) :is(#plane,#sea){opacity:0}
+#sid{flex:none}
