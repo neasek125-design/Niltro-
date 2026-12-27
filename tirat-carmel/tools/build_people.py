@@ -1,6 +1,6 @@
-"""Builds data/people.bin + assets/skin_*.webp: clothed, skinned human bodies from the CC0 MakeHuman base mesh
+"""Builds data/people.json + assets/skin_*.webp: clothed, skinned human bodies from the CC0 MakeHuman base mesh
 (distributed by the MPFB2 data shipped with the `anny` package). argv: mpfb2 data dir, tirat-carmel dir."""
-import sys, json, gzip, struct, numpy as np
+import sys, json, gzip, base64, struct, numpy as np
 from scipy import sparse, ndimage as nd
 from PIL import Image
 D, OUT = sys.argv[1], sys.argv[2]
@@ -168,4 +168,4 @@ for si, s in enumerate(SPEC):
         ix = nd.distance_transform_edt(~cov, return_indices=True)[1]; col = col[ix[0], ix[1]]
         tx = np.zeros((N + 128, N, 3)); tx[:N] = col; yy_, xx = np.mgrid[0:128, 0:128]; rr = np.hypot(xx - 63.5, yy_ - 63.5) / 59; an = np.arctan2(yy_ - 63.5, xx - 63.5); eye = np.full((128, 128, 3), [226, 220, 214.]); ir = rr < .47; eye[ir] = (np.array([92, 62, 38]) * (.75 + .35 * np.sin(an * 37 + 3 * np.sin(an * 11))[..., None] * .5 + .5 * rr[..., None]))[ir]; eye[(rr > .41) & ir] *= .5; eye[rr < .19] = 8; eye[np.hypot(xx - 74, yy_ - 50) < 4] = 250; tx[N:, :128] = eye
         Image.fromarray(tx.clip(0, 255).astype('uint8')).save(f'{OUT}/assets/skin_{s["sex"]}.webp', quality=88)
-hj = json.dumps(dict(people=people, arrays=arrs)).encode(); hj += b' ' * (-len(hj) % 4); raw = gzip.compress(struct.pack('<I', len(hj)) + hj + bytes(blob), 9); open(f'{OUT}/data/people.bin', 'wb').write(raw); print('KB', len(raw) >> 10)
+hj = json.dumps(dict(people=people, arrays=arrs)).encode(); hj += b' ' * (-len(hj) % 4); raw = gzip.compress(struct.pack('<I', len(hj)) + hj + bytes(blob), 9); json.dump({'b64': base64.b64encode(raw).decode()}, open(f'{OUT}/data/people.json', 'w')); print('KB', len(raw) >> 10)

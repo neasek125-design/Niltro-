@@ -1,8 +1,8 @@
-"""Builds data/city.bin + ground textures from open data.
+"""Builds data/city.json + ground textures from open data.
 Inputs (dir given as argv[1]): Overture Maps 2026-12-16 parquet extracts, Sentinel-2 L2A bands
 (2026-12-25 and 2026-08-24) and Copernicus GLO-30 heights packed in ras.npz.
 World axes: x = east, z = south, metres, origin = city centre."""
-import sys, json, gzip, math, struct, collections, hashlib
+import sys, json, gzip, base64, math, struct, collections, hashlib
 import numpy as np, shapely, shapely.ops as so, pyarrow.parquet as pq, mapbox_earcut as ear
 from shapely import affinity
 from shapely.geometry import Polygon, LineString, Point, box, MultiPolygon
@@ -403,7 +403,7 @@ con = [[[round(v, 1) for v in p] for p in g.exterior.coords] for g in polys(Zcon
 play = [cen(r) for r in L('land_use') if r['class'] == 'playground']
 meta = dict(x0=X0, z0=Z0, cell=CELL, nx=NX, nz=NZ, ch=CH, layers={k: [int(i) for i in v] for k, v in layers.items()}, mask=[MX, MZ, MW, MH], islands=isl, buildings=bj, edges=ej, classes=CLS, names=names, rails=rails, pts=pts_, construction=con, play=play, signs=signs, arrays=head)
 hj = json.dumps(meta, ensure_ascii=False, separators=(',', ':')).encode(); hj += b' ' * (-len(hj) % 4)
-raw = struct.pack('<I', len(hj)) + hj + bytes(blob); open(f'{OUT}/city.bin', 'wb').write(gzip.compress(raw, 9))
+raw = struct.pack('<I', len(hj)) + hj + bytes(blob); json.dump({'b64': base64.b64encode(gzip.compress(raw, 9)).decode()}, open(f'{OUT}/city.json', 'w'))
 print('raw', len(raw) >> 10, 'gz KB', len(gzip.compress(raw, 9)) >> 10)
 
 # ---------------------------------------------------------------- ground colour (Dec 2026) + material weights

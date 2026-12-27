@@ -1,7 +1,7 @@
 // שמיים, שמש ותאורת סביבה לארבע שעות ביממה
 import * as THREE from 'three';
 import { RGBELoader } from './lib/addons/loaders/RGBELoader.js';
-import { U, tex } from './core.js';
+import { U, tex, loadBytes } from './core.js';
 
 const D = Math.PI / 180;
 // el/u: the sun inside the sky photograph. az: where it is put above the city (200 = SSW, 243 = over the sea)
@@ -27,12 +27,12 @@ export class Sky {
         gl_FragColor = vec4( c, 1.0 ); }` })); this.dome.frustumCulled = false; this.dome.renderOrder = 5; scene.add(this.dome);
   }
   async load(k) {
-    if (this.cache[k]) return this.cache[k]; const T = TIMES[k], [bg, hdr] = await Promise.all([tex('sky_' + T.sky, true, { rep: false }), new RGBELoader().setDataType(THREE.FloatType).loadAsync(`assets/sky_${T.sky}.hdr`)]); bg.wrapS = THREE.RepeatWrapping;
-    const w = hdr.image.width, h = hdr.image.height, s = hdr.image.data, o = new Float32Array(w * h * 4), dir = this.dir(T), u = Math.atan2(dir.z, dir.x) / 6.2831853 + .5, sh = T.u - u, off = Math.round(sh * w); let m = 0, wt = 0;
+    if (this.cache[k]) return this.cache[k]; const T = TIMES[k], [bg, hdr] = await Promise.all([tex('sky_' + T.sky, true, { rep: false }), loadBytes(`assets/sky_${T.sky}_env.json`).then((b) => new RGBELoader().setDataType(THREE.FloatType).parse(b))]); bg.wrapS = THREE.RepeatWrapping;
+    const w = hdr.width, h = hdr.height, s = hdr.data, o = new Float32Array(w * h * 4), dir = this.dir(T), u = Math.atan2(dir.z, dir.x) / 6.2831853 + .5, sh = T.u - u, off = Math.round(sh * w); let m = 0, wt = 0;
     // rotate the sky so its sun matches ours, replace the ground half, normalise mean radiance
     for (let j = 0; j < h / 2; j++) { const cw = Math.sin((j + .5) / h * Math.PI); for (let i = 0; i < w; i++) { const a = (j * w + i) * 4; m += (s[a] * .25 + s[a + 1] * .65 + s[a + 2] * .1) * cw; wt += cw; } } const g = 1 / (m / wt); this.lastNorm = g;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const b = (j * w + i) * 4, a = (j * w + (((i + off) % w) + w) % w) * 4; if (j < h * .505) for (let q = 0; q < 3; q++) o[b + q] = Math.min(s[a + q] * g, 14); else { const f = Math.min(1, (j / h - .505) * 8); for (let q = 0; q < 3; q++) o[b + q] = (T.gnd[q] / T.env) * (1 - f * .25); } o[b + 3] = 1; }
-    const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = hdr.flipY; t.needsUpdate = true; const env = this.pm.fromEquirectangular(t).texture; t.dispose(); hdr.dispose(); return this.cache[k] = { bg, env, sh };
+    const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; const env = this.pm.fromEquirectangular(t).texture; t.dispose(); return this.cache[k] = { bg, env, sh };
   }
   dir(T) { return new THREE.Vector3(Math.sin(T.az * D) * Math.cos(T.el * D), Math.sin(T.el * D), -Math.cos(T.az * D) * Math.cos(T.el * D)); }
   async set(k) {

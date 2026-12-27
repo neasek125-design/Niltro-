@@ -28,7 +28,7 @@ async function boot() {
   setAniso(Math.min(Q.low ? 4 : 16, renderer.capabilities.getMaxAnisotropy())); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; patchChunks();
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .12, 9000), post = new Post(renderer, Q), sky = new Sky(renderer, scene, Q); let got = 0;
   await Promise.all(['400 20px "Secular One"', '700 20px Assistant'].map((f) => document.fonts.load(f, 'אב'))).catch(() => {});
-  const [city, people, T] = await Promise.all([loadPack('data/city.bin', (g, t) => { const k = g / (t || 3.8e6); progress((k - got) * .2); got = k; }), loadPack('data/people.bin'), loadTextures(Q.low, (s) => progress(s * .25))]);
+  const [city, people, T] = await Promise.all([loadPack('data/city.json', (g, t) => { const k = Math.min(1, g / (t || 4.97e6)); progress((k - got) * .2); got = k; }), loadPack('data/people.json'), loadTextures(Q.low, (s) => progress(s * .25))]);
   progress(0, 'סולל את הרחובות'); const G = new Ground(city), terr = buildTerrain(city, G, T, scene); buildSurfaces(city, G, T, scene); progress(.1, 'בונה את הבתים'); const B = await buildBuildings(city, G, T, scene, (s) => progress(s * .2)); progress(0, 'שותל עצים'); await new Promise((r) => setTimeout(r)); const veg = new Vegetation(renderer, city, G, T, scene, Q); progress(.08, 'מעמיד שלטים ורכבים'); await new Promise((r) => setTimeout(r));
   const segs = [], props = new Props(city, G, T, scene, Q, segs), net = new Net(city, G), cars = new Cars(city, G, net, T, scene, Q); U.lamp.value = lampMap(props.lamps, G); progress(.08, 'מדליק את השמש');
   // ------------------------------------------------ collisions

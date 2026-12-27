@@ -11,12 +11,16 @@ export const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math
 export const U = { time: { value: 0 }, night: { value: 0 }, wind: { value: 1 }, sunFog: { value: new THREE.Color(0, 0, 0) }, sunW: { value: new THREE.Vector3(0, 1, 0) }, lamp: { value: null }, sunDirV: { value: new THREE.Vector3(0, 1, 0) } };
 
 const TYPES = { int16: Int16Array, uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array, uint32: Uint32Array };
-export async function loadPack(url, onProgress) {
+// binary files travel as gzip in base64 inside .json, a type every host serves
+export async function loadBytes(url, onProgress) {
   const res = await fetch(url); if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const total = Number(res.headers.get('content-length')) || 0; const parts = []; let got = 0; const rd = res.body.getReader();
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(got, total); }
-  let buf = await new Blob(parts).arrayBuffer(); const h = new Uint8Array(buf, 0, 2);
-  if (h[0] === 0x1f && h[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const s = atob(JSON.parse(await new Blob(parts).text()).b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+export async function loadPack(url, onProgress) {
+  const buf = await loadBytes(url, onProgress);
   const n = new DataView(buf).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), base = 4 + n;
   meta.get = (k) => { const a = meta.arrays[k]; return a ? new TYPES[a[2]](buf, base + a[0], a[1]) : null; };
   return meta;
