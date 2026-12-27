@@ -1,0 +1,66 @@
+from cabin3d import *
+def seat(M,rec=0):
+    c=Bin('biz%.2f'%rec); w=.53; pv=(.44,.2); B=T(0,pv[0]-.02*rec,pv[1]-.5*rec,.2+rec*(math.pi/2-.22)); b=lambda x,y,z,rx=0,ry=0,rz=0:B@T(x,y,z,rx,ry,rz); dz=-.48*rec
+    fab=M['bfab']
+    def cb(P): u=P[:,0]/(w/2); P=P.copy(); P[:,2]-=.012*np.abs(u)**4; return P
+    pad('pan',w,.6,.085,fab,c,T(0,.425,-.09+dz,math.pi/2+.05*(1-rec)),p=8,sx=(-.17,.17),sy=(0.05,),bend=cb,seed=3,wr=.003,back=.7,piping=(M['nav'],.0025))
+    box('pb',w-.02,.07,.5,M['blk'],c,T(0,.36,-.05+dz),.02)
+    def bb(P): u=P[:,0]/(w/2); P=P.copy(); P[:,2]-=.04*np.abs(u)**4*(1-rec)+.014*np.cos((P[:,1]+.12)*7)*(1-.6*rec); return P
+    pad('back',w,.74,.06,fab,c,b(0,.36,0),p=8,sx=(-.17,.17),sy=(-.17,.06),bend=bb,seed=4,wr=.003,back=.9,piping=(M['nav'],.0025))
+    def hb(P): u=P[:,0]/.2; P=P.copy(); P[:,2]-=.05*np.abs(u)**3; return P
+    pad('head',.4,.2,.045,M['lea'],c,b(0,.66,-.055),p=5,sy=(0,),bend=hb,seed=6,wr=.002,back=.9,groove=.007)
+    # cocoon: a curved shell that sweeps from one side round the back to the other
+    def path(q):       # q in 0..1 -> x,z of a rounded U
+        a,bk,fw,r=.302,.5,-.32,.15; seg=[bk-r-fw,math.pi/2*r,2*(a-r),math.pi/2*r,bk-r-fw]; Lh=sum(seg); d=q*Lh; x=np.zeros_like(q); z=np.zeros_like(q); s=0
+        for k,l in enumerate(seg):
+            m=(d>=s-1e-9)&(d<=s+l+1e-9); t=d[m]-s
+            if k==0: x[m]=-a; z[m]=fw+t
+            if k==1: x[m]=-a+r-r*np.cos(t/r); z[m]=bk-r+r*np.sin(t/r)
+            if k==2: x[m]=-a+r+t; z[m]=bk
+            if k==3: x[m]=a-r+r*np.sin(t/r); z[m]=bk-r+r*np.cos(t/r)
+            if k==4: x[m]=a; z[m]=bk-r-t
+            s+=l
+        return x,z
+    def top(z): return .66+.54*(1/(1+np.exp(-(z-.1)*26)))
+    def sh(off,y0,y1=None):
+        def f(u,v):
+            x,z=path(u); n=np.hypot(x,z-.1); return (x*(1+off/.3),y0+(top(z)-y0+(y1 or 0))*v,z+off*(z>.3))
+        return f
+    surf('cocoon',sh(0,.03),90,30,M['taupe'],c,None,.022,.008)
+    surf('lining',sh(-.018,.62,-.03),90,16,M['lin2'],c,None,.012,.004)
+    # metal edge that follows the shell
+    q=np.linspace(0,1,120); x,z=path(q); tube('edge',list(zip(x,top(z)+.004,z)),.0055,M['bronze'],c)
+    for s in(-1,1):
+        pad('arm',.06,.46,.03,M['nav'],c,T(s*.262,.625,-.1,math.pi/2),p=9,n=36,seed=8,back=.6,wr=.001); box('ab',.05,.24,.46,M['taupe'],c,T(s*.262,.49,-.1),.012)
+    lathe('lampb',[(0,-.03),(.013,-.03),(.013,.03),(0,.03)],M['bronze'],c,T(-.262,1.03,.16),20); lathe('lampl',[(.0135,-.022),(.0135,.012)],M['lamp'],c,T(-.262,1.03,.16),20)
+    belt(M,c,w,.515,-.12+dz)
+    if rec>.6:
+        n=90; u,v=np.meshgrid(np.linspace(-1,1,n),np.linspace(0,1,n)); rs=np.random.RandomState(2); X=u*.33*(1-.12*np.abs(u)**6); Z=-1.6+v*1.3; Y=.535+.075*np.exp(-(u/.42)**2)*(.55+.45*np.exp(-((v-.75)/.4)**2))-.13*np.clip(np.abs(u)-.68,0,1)**1.3/.32**1.3
+        for k in range(26): a=rs.normal(1.57,.6); f=rs.uniform(9,34); Y+=rs.uniform(.4,1)*.12/f*np.sin((np.cos(a)*Z+np.sin(a)*X)*f+rs.uniform(0,6)+1.5*np.sin(Z*5+k))
+        Y+=.018*np.exp(-((v-.97)/.05)**2)-.03*np.clip((v-.97)/.03,0,1)
+        mesh('duvet',np.stack([X,Y,Z],-1).reshape(-1,3),grid(n,n),M['linen'],c,None,True,[('SOLIDIFY',dict(thickness=.018)),('SUBSURF',dict(levels=1,render_levels=1))])
+        pad('pillow',.46,.32,.07,M['linen'],c,T(0,.54,.2,math.pi/2),p=2.6,n=60,seed=12,wr=.006,back=.6,round_=-.03)
+    return c
+def console(M,w,scr,name):
+    c=Bin(name); z0,z1=-1.72,-.74; ln=z1-z0; zc=(z0+z1)/2
+    for s in(-1,1): box('cs',.028,.64,ln,M['taupe'],c,T(s*(w/2-.014),.33,zc),.01)
+    box('cb',w-.04,.62,.02,M['blk'],c,T(0,.32,z0+.02),.002); box('ct',w,.026,ln+.004,M['wood'],c,T(0,.672,zc),.011,5); box('cte',w+.002,.005,ln+.006,M['bronze'],c,T(0,.656,zc),.002)
+    pad('ott',w-.075,.56,.05,M['bfab'],c,T(0,.40,-1.13,math.pi/2),p=7,n=44,sy=(0,),seed=14,back=.6); box('otb',w-.08,.24,.5,M['taupe'],c,T(0,.24,-1.14),.012); box('fl',w-.12,.004,.012,M['lamp'],c,T(0,.65,z1-.05),.001)
+    if scr:
+        zp=-1.235; sw=min(.465,w-.045); sh=sw*.6
+        box('sp',w,.58,.04,M['taupe'],c,T(0,.96,zp),.016,5); box('se',w+.004,.006,.044,M['bronze'],c,T(0,1.252,zp),.002)
+        box('sg',sw+.022,sh+.026,.012,M['glass'],c,T(0,1.055,zp+.024),.005); screen('ss',sw,sh,M,c,T(0,1.057,zp+.0305))
+        box('dr',w-.05,.1,.008,M['lam'],c,T(0,.79,zp+.022),.004); box('hk',.012,.03,.018,M['bronze'],c,T(w*.33,.80,zp+.032),.004); box('us',.055,.02,.004,M['blk'],c,T(-w*.28,.78,zp+.027),.003)
+    return c
+def glassware(M,x,y,z):
+    g=bpy.data.materials.new('g'); g.use_nodes=True; b=g.node_tree.nodes['Principled BSDF']; b.inputs['Transmission Weight'].default_value=1; b.inputs['Roughness'].default_value=0; b.inputs['IOR'].default_value=1.45; X=T(x,y,z)
+    lathe('tum',[(0,0),(.029,0),(.031,.004),(.035,.09),(.034,.0905),(.033,.089),(.0292,.008),(0,.007)],g,None,X,56)
+    wa=bpy.data.materials.new('wa'); wa.use_nodes=True; b=wa.node_tree.nodes['Principled BSDF']; b.inputs['Transmission Weight'].default_value=1; b.inputs['Roughness'].default_value=0; b.inputs['IOR'].default_value=1.33; lathe('wat',[(0,.0072),(.0291,.0082),(.0317,.055),(0,.055)],wa,None,X,56)
+def build(M,s,rec=0):
+    M['bfab']=mat('bfab','#8c9aa8',.95,tex='poly_wool_herringbone',scale=3.7,bump=.65,bright=2.4,sheen=.12,soft=.5); M['lin2']=mat('lin2','#8a8f95',.95,tex='rough_linen',scale=3,bump=.4,bright=1.5); M['bronze']=mat('bronze','#b08a5c',.24,1,noise=.1)
+    A=seat(M,0); Z=seat(M,rec) if rec else A; cw=console(M,.54,1,'cw'); cs=console(M,.36,1,'cs'); cw0=console(M,.54,0,'cw0'); cs0=console(M,.36,0,'cs0')
+    for q in L['seats']:
+        if q['cls']!='biz': continue
+        g=1 if q['x']>0 else -1; place(Z if q['id']==s['id'] else A,q['x'],0,q['z']); place(cw if q['wall'] else cs,g*((2.345 if q['even'] else 1.72) if q['wall'] else (.815 if q['even'] else .19)),0,q['z'])
+    for g in(-1,1): place(cw0,g*1.72,0,10.2+8*1.08); place(cs0,g*.19,0,10.2+8*1.08)
+    if s['cls']=='biz': glassware(M,(2.345-.43 if s['even'] else 1.72+.52)*(1 if s['x']>0 else -1) if s['wall'] else s['x'],.686,s['z']-.93 if s['wall'] else s['z']-.95)

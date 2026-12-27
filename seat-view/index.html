@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>השורה שלך</title>
-<meta name="claude:search" content="Interactive 3D seat viewer for a Boeing 787-9 cabin, in Hebrew. Open the aircraft from above, pick any of 271 seats in business, premium or economy, and fly down into it to look around, recline, dim the window and change the time of day. Seat map, cabin tour, airplane seat preview.">
+<meta name="claude:search" content="Photorealistic seat viewer for a Boeing 787-9 cabin, in Hebrew. Pick any of 271 seats from a top-down picture of the cabin and look around from it in a rendered 360 view, dim the window, switch between day, sunset and night, and open business seats into beds. Seat map, cabin tour, airplane seat preview.">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body data-view="load">
-<canvas id="gl" tabindex="0" aria-label="דגם תלת־ממדי של תא הנוסעים"></canvas>
-<div id="fade"></div>
+<div id="stage" tabindex="0" aria-label="תא הנוסעים">
+  <img id="heroimg" src="pano/hero.jpg" alt="מטוס בואינג 787-9 של אל על באוויר">
+  <img id="cabin" src="pano/cabin.jpg" alt="תא הנוסעים מלמעלה" draggable="false">
+  <canvas id="gl"></canvas>
+  <div id="ring" hidden></div>
+</div>
 
 <header>
   <button id="home" type="button"></button>
@@ -23,6 +26,7 @@
   <p>271 מושבים בבואינג 787-9. בוחרים אחד, יורדים אליו ורואים מה רואים ממנו.</p>
   <button id="open" type="button" class="go">פתיחת המטוס</button>
 </section>
+<details id="credits"><summary>צילומים</summary><p>המטוס: <a href="https://commons.wikimedia.org/wiki/File:El_Al_Israel_Airlines_4X-EDD_Boeing_787-9_Dreamliner_London_Heathrow_Airport_(LHR_EGLL)_(52677897188).jpg">Mitchul Hope</a>, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>, נחתך והשמיים הוארכו. השמיים ביום: <a href="https://commons.wikimedia.org/wiki/File:2021-10-05_13_31_21_Cumulonimbus_clouds_over_northern_Arizona,_viewed_from_an_airplane_heading_for_Los_Angeles_International_Airport.jpg">Famartin</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. השמיים בשקיעה: <a href="https://commons.wikimedia.org/wiki/File:Aerials_Ethiopia_2009-08-27_15-15-23.JPG">Hansueli Krapf</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. שני צילומי השמיים הורחבו לפנורמה, ותמונות הפנורמה זמינות באותם רישיונות. פנים המטוס הוא הדמיה ממוחשבת, לא צילום.</p></details>
 
 <nav id="map" aria-label="בחירת מושב">
   <div id="tabs" role="group" aria-label="מחלקה"></div>
@@ -40,18 +44,17 @@
     <div class="top"><strong id="sid" dir="ltr"></strong><div><h2 id="scls"></h2><p id="splace"></p></div></div>
     <dl id="spec"></dl>
     <ul id="notes"></ul>
+    <p id="same"></p>
     <div class="row"><button id="keep" type="button">שמירה להשוואה</button><button id="back" type="button">חזרה למפה</button></div>
   </div>
   <div id="kept" aria-label="מושבים שמורים"></div>
 </section>
 <div id="dock" role="toolbar" aria-label="פעולות במושב">
-  <label class="slide"><span id="recL">הטיית המושב</span><input id="rec" type="range" min="0" max="100" value="0"></label>
   <label class="slide"><span>עמעום החלון</span><input id="dim" type="range" min="0" max="100" value="0"></label>
   <div class="seg" role="group" aria-label="שעה ביום"><button type="button" data-mood="day">יום</button><button type="button" data-mood="sunset">שקיעה</button><button type="button" data-mood="night">לילה</button></div>
   <div class="acts">
-    <button id="meal" type="button" aria-pressed="false">הגשת ארוחה</button>
-    <button id="front" type="button" aria-pressed="false">מי שלפניי נשען</button>
-    <button id="out" type="button" aria-pressed="false">מבט על המושב</button>
+    <button id="lamp" type="button" aria-pressed="true">מסכים ומנורות</button>
+    <button id="bed" type="button" aria-pressed="false">פתיחה למיטה</button>
   </div>
 </div>
 <div id="pad" role="group" aria-label="מעבר למושב סמוך">
@@ -60,7 +63,8 @@
   <button type="button" data-go="r" aria-label="מושב ימינה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <button type="button" data-go="b" aria-label="שורה אחורה"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
 </div>
-<div id="load"><p id="loadT">בונים את תא הנוסעים</p></div>
+<p id="wait" role="status" hidden>טוענים את המושב</p>
+<div id="load"><div><p id="loadT">טוענים את המטוס</p><div class="track"><i id="bar"></i></div></div></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

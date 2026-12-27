@@ -1,325 +1,168 @@
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BRAND } from './brand.js';
-import { CABINS, seats, byId, aisleX, facts } from './layout.js';
-import { makeMaterials, buildCabin, buildMeal } from './cabin.js';
-import { buildSky, MOODS } from './sky.js';
-import { buildPlane } from './plane.js';
+import { CABINS, seats, byId, facts } from './layout.js';
+import { loadIndex, viewFor, wingFor } from './views.js';
+import { Pano } from './pano.js';
 
-const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
-const { clamp, lerp } = THREE.MathUtils, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, phone = matchMedia('(pointer:coarse)').matches;
-const query = new URLSearchParams(location.search), low = phone || query.has('low');
-
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
+const ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, ease = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt)), rad = Math.PI / 180;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 $('note').textContent = BRAND.note;
 if (BRAND.logo) { const i = new Image(); i.src = BRAND.logo; i.alt = BRAND.name; $('home').append(i); } else $('home').textContent = BRAND.name;
 
-let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: low, powerPreference: 'high-performance' }); }
-catch (e) { $('loadT').textContent = 'הדפדפן לא הצליח להפעיל תצוגת תלת־ממד. נסו דפדפן אחר או הפעילו האצת חומרה.'; throw e; }
-requestAnimationFrame(() => setTimeout(start, 30));
+// Linear multipliers for the light layers: sky through the window, cabin LEDs, lamps and screens, view outside.
+const MOODS = {
+  day: { cw: [2.6, 2.6, 2.6], cl: [.8, .78, .75], cs: [1, 1, 1], ce: [1, 1, 1], expo: 1.75, night: 0, mixE: 0 },
+  sunset: { cw: [3.4, 1.75, .85], cl: [.3, .235, .17], cs: [.9, .85, .8], ce: [1, 1, 1], expo: 2, night: 0, mixE: 1 },
+  night: { cw: [.012, .017, .035], cl: [.03, .045, .125], cs: [1, .9, .78], ce: [.006, .009, .02], expo: 2.3, night: 1, mixE: 0 },
+};
+const S = { view: 'load', mood: 'day', seat: null, bed: false, dim: 0, lamp: true };
+const setView = v => { S.view = v; document.body.dataset.view = v; $('tag').hidden = true; $('ring').hidden = true; };
+const press = (id, on) => $(id).setAttribute('aria-pressed', on);
 
-function start() {
-  let ratio = Math.min(devicePixelRatio, low ? 1.75 : 2);
-  renderer.setPixelRatio(ratio);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .04, 400);
+let pano, have, wings = [], skyT = {}, wingT = {};
+const seen = { a: null, b: null, fade: 0, flipA: 0, flipB: 0, wing: null };
+const cam = { yaw: 0, pit: 0, fov: 70, ty: 0, tp: 0, tf: 70 }, mix = JSON.parse(JSON.stringify(MOODS.day)); mix.dimW = 0;
 
-  // ---- in-flight screen, drawn once a second ----
-  const ife = document.createElement('canvas'); ife.width = 768; ife.height = 446;
-  const ifeTex = new THREE.CanvasTexture(ife); ifeTex.colorSpace = THREE.SRGBColorSpace; ifeTex.anisotropy = 8;
-  function drawIfe(t) {
-    const c = ife.getContext('2d'), W = 768, H = 446, k = .32 + (t % 600) / 1500;
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d2742'); g.addColorStop(1, '#1c4c6c'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.strokeStyle = '#ffffff12'; c.lineWidth = 1; for (let i = 0; i < 14; i++) { c.beginPath(); c.moveTo(i * 60, 0); c.lineTo(i * 60, H); c.moveTo(0, i * 60); c.lineTo(W, i * 60); c.stroke(); }
-    const A = [650, 235], B = [120, 200], Q = [390, 20], p = u => [0, 1].map(i => (1 - u) ** 2 * A[i] + 2 * u * (1 - u) * Q[i] + u * u * B[i]);
-    c.lineWidth = 4; c.strokeStyle = '#ffffff55'; c.setLineDash([4, 10]); c.beginPath(); c.moveTo(...A); c.quadraticCurveTo(...Q, ...B); c.stroke(); c.setLineDash([]);
-    c.strokeStyle = '#ffb27d'; c.beginPath(); c.moveTo(...A); for (let u = 0; u <= k; u += .02) c.lineTo(...p(u)); c.stroke();
-    c.fillStyle = '#fff'; c.font = '700 30px Assistant,Arial'; c.textAlign = 'center';
-    for (const [q, n] of [[A, 'תל אביב'], [B, 'ניו יורק']]) { c.beginPath(); c.arc(q[0], q[1], 8, 0, 7); c.fill(); c.fillText(n, q[0], q[1] + 44); }
-    const [x, y] = p(k), [x2, y2] = p(k + .01); c.save(); c.translate(x, y); c.rotate(Math.atan2(y2 - y, x2 - x)); c.beginPath(); c.moveTo(20, 0); c.lineTo(-12, -13); c.lineTo(-5, 0); c.lineTo(-12, 13); c.fill(); c.restore();
-    c.fillStyle = '#081a2dcc'; c.fillRect(0, 330, W, 116); const left = Math.round((1 - k) * 690);
-    [['זמן ליעד', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`], ['גובה', '11,900 מ׳'], ['מהירות', '905 קמ״ש']].forEach(([a, b], i) => { const X = W - 128 - i * 256; c.fillStyle = '#b9d0e0'; c.font = '600 24px Assistant,Arial'; c.fillText(a, X, 370); c.fillStyle = '#fff'; c.font = '700 38px Assistant,Arial'; c.fillText(b, X, 416); });
-    ifeTex.needsUpdate = true;
-  }
-  drawIfe(0); document.fonts?.ready.then(() => drawIfe(0));
-
-  const mats = makeMaterials(ifeTex), C = buildCabin(mats), air = buildPlane(), sky = buildSky(low ? 12 : 24);
-  scene.add(C.cabin, air.plane, sky.mesh);
-
-  // ---- light ----
-  const sun = new THREE.DirectionalLight('#fff', 4), hemi = new THREE.HemisphereLight('#fff', '#888', 1), fill = new THREE.DirectionalLight('#fff', .5), read = new THREE.SpotLight('#ffd6a0', 0, 3, .42, .7, 1.4);
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .012; fill.position.set(.3, 1, .5);
-  scene.add(sun, sun.target, hemi, fill, read, read.target);
-  const pm = new THREE.PMREMGenerator(renderer), envs = {};
-  const S = { mood: 'sunset', view: 'hero', seat: null, dim: 0, rec: 0, meal: false, front: false, out: false };
-  const shadowBox = r => { const k = sun.shadow.camera; if (k.right === r) return; k.left = k.bottom = -r; k.right = k.top = r; k.near = 1; k.far = 140; k.updateProjectionMatrix(); };
-  const tmp = new THREE.Color();
-  const blend = {}; // current, eased mood values
-  function applyMood(k) { // k = 1 jumps, otherwise eases
-    const m = MOODS[S.mood];
-    for (const q of ['sunI', 'hemi', 'ledI', 'exp', 'stars', 'env', 'hull']) blend[q] = blend[q] === undefined ? m[q] : lerp(blend[q], m[q], k);
-    for (const q of ['sunC', 'zen', 'hor', 'glow', 'lit', 'shade', 'deep', 'sky', 'gnd', 'led']) (blend[q] ||= new THREE.Color(m[q])).lerp(tmp.set(m[q]), k);
-    const sd = S.seat && S.seat.x > 0 ? -1 : 1; (blend.sun ||= V(...m.sun)).lerp(V(m.sun[0] * sd, m.sun[1], m.sun[2]), k); // the sun stands on your side
-    for (const q of ['zen', 'hor', 'glow', 'lit', 'shade', 'deep']) sky.u[q].value.copy(blend[q]);
-    sky.u.stars.value = blend.stars; sky.u.uSun.value.copy(blend.sun).normalize();
-    if (!envs[S.mood]) {
-      const s = new THREE.Scene(), old = sky.mesh.parent, keep = {}; for (const q of ['zen', 'hor', 'glow', 'lit', 'shade', 'deep']) { keep[q] = sky.u[q].value.clone(); sky.u[q].value.set(m[q]); }
-      s.add(sky.mesh); envs[S.mood] = pm.fromScene(s, .02, .1, 10).texture; old.add(sky.mesh); for (const q in keep) sky.u[q].value.copy(keep[q]);
-    }
-    scene.environment = envs[S.mood]; scene.environmentIntensity = blend.env;
-    for (const b of document.querySelectorAll('[data-mood]')) b.setAttribute('aria-pressed', b.dataset.mood === S.mood);
-  }
-  applyMood(1);
-
-  // ---- post ----
-  let composer, gtao;
-  if (!low) {
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
-    composer.addPass(new RenderPass(scene, cam));
-    gtao = new GTAOPass(scene, cam, 4, 4); gtao.updateGtaoMaterial({ radius: .28, distanceExponent: 1.4, thickness: .6, scale: 1.25, samples: 12 }); gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); composer.addPass(gtao);
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .22, .5, .95)); composer.addPass(new OutputPass());
-  }
-  let W = 1, H = 1, tall = false;
-  function resize() {
-    W = innerWidth; H = innerHeight; tall = H > W; renderer.setSize(W, H, false); composer?.setPixelRatio(ratio); composer?.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix();
-  }
-  addEventListener('resize', resize); resize();
-
-  // ---- camera poses ----
-  const q0 = new THREE.Quaternion(), M4 = new THREE.Matrix4();
-  const look = (p, t, up = V(0, 1, 0)) => new THREE.Quaternion().setFromRotationMatrix(M4.lookAt(p, t, up));
-  const map = { z: 14, h: 13, tz: 14, th: 13 };
-  const mapFit = c => { const [a, b] = CABINS[c].z; return clamp((b - a) / 2 / Math.tan(Math.PI * 40 / 360) / (tall ? 1 : W / H) * 1.1, tall ? 18 : 12.4, 27); };
-  const fovMap = 40, mapPose = () => {
-    const off = (tall ? .17 : .065) * map.h * .73; // keep the cabin clear of the bottom sheet
-    const p = tall ? V(0, map.h, map.z + off + map.h * .1) : V(-off - map.h * .12, map.h, map.z);
-    return { p, q: look(p, tall ? V(0, 0, map.z + off) : V(-off, 0, map.z), tall ? V(0, 0, -1) : V(-1, 0, 0).negate()), f: fovMap };
-  };
-  const heroPose = t => {
-    const a = (tall ? -2.72 : -2.2) + Math.sin(t * .05) * .1, d = tall ? 92 : 58, c = tall ? V(3, -13, 27) : V(4, -7.5, 33);
-    const p = V(Math.sin(a) * d, 13 + Math.sin(t * .08) * 1.2, 26 + Math.cos(a) * d); return { p, q: look(p, c), f: 36 };
-  };
-  const eye = (s, r = S.rec) => {
-    if (s.cls === 'biz') return V(s.x, lerp(1.19, .8, r), s.z + lerp(.06, .2, r));
-    return V(s.x, 1.2 - .05 * r, s.z + .06 + .1 * r);
-  };
-  const lookAround = { y: 0, p: 0, ty: 0, tp: 0 };
-  const seatPose = s => {
-    const p = eye(s), base = s.cls === 'biz' ? lerp(-.13, .02, S.rec) : -.12 + .1 * S.rec;
-    return { p, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(base + lookAround.p, lookAround.y, 0, 'YXZ')), f: tall ? 78 : 66 };
-  };
-  const orbit = { a: .7, e: .5, d: 2.5 };
-  const outPose = s => { // side view of the seat, from inside the cabin with the ceiling lifted
-    const c = V(s.x, .72, s.z - (s.cls === 'biz' ? .45 : .1)), side = s.x > .1 ? -1 : 1, d = orbit.d * (tall ? 1.5 : 1);
-    const p = V(c.x + side * Math.sin(orbit.a) * Math.cos(orbit.e) * d, c.y + Math.sin(orbit.e) * d, c.z - Math.cos(orbit.a) * Math.cos(orbit.e) * d);
-    return { p, q: look(p, c), f: 42 };
-  };
-  const target = t => S.view === 'hero' ? heroPose(t) : S.view === 'map' ? mapPose() : S.out ? outPose(S.seat) : seatPose(S.seat);
-
-  // ---- flights between poses ----
-  let flight = null, lift = 0, T = 0; // lift: 0 roof closed, 1 open
-  const cur = heroPose(0); cam.position.copy(cur.p); cam.quaternion.copy(cur.q); let fov = cur.f;
-  function fly(keys, dur, liftTo, done) { // keys = [{p, q}], ending at the live target
-    if (calm) { $('fade').style.opacity = 1; setTimeout(() => { flight = { keys: [], t: 1, dur: .01, l0: liftTo, l1: liftTo, done, from: { p: cam.position.clone(), q: cam.quaternion.clone(), f: fov } }; $('fade').style.opacity = 0; }, 230); return; }
-    flight = { keys, t: 0, dur, l0: lift, l1: liftTo, done, from: { p: cam.position.clone(), q: cam.quaternion.clone(), f: fov } };
-  }
-  function stepFlight(dt, end) {
-    const F = flight; F.t = Math.min(1, F.t + dt / F.dur);
-    const e = F.t < .5 ? 4 * F.t ** 3 : 1 - (2 - 2 * F.t) ** 3 / 2, k = lerp(e, ss(0, 1, F.t), .5);
-    const pts = [F.from, ...F.keys, end], curve = new THREE.CatmullRomCurve3(pts.map(p => p.p), false, 'centripetal', .5);
-    const u = k * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(u)), f = u - i;
-    curve.getPoint(k, cam.position); q0.copy(pts[i].q).slerp(pts[i + 1].q, ss(0, 1, f)); cam.quaternion.copy(q0);
-    fov = lerp(F.from.f, end.f, k);
-    lift = F.l1 < F.l0 ? lerp(F.l0, F.l1, ss(.42, .8, F.t)) : lerp(F.l0, F.l1, ss(0, .5, F.t));
-    if (F.t >= 1) { flight = null; F.done?.(); }
-  }
-
-  // ---- seat state ----
-  let me = null, ahead = null, meal = null, fronted = 0, mealK = 0, recNow = 0;
-  const kept = [];
-  const inFront = s => seats.filter(o => o.cls === s.cls && o.letter === s.letter && o.row < s.row && s.z - o.z < 1.1).at(-1);
-  function occupy(s) {
-    leave(); me = C.articulate(s);
-    if (s.cls !== 'biz') { const o = inFront(s); if (o) ahead = C.articulate(o); }
-    meal = buildMeal(s.cls, mats); meal.position.set(s.x, s.cls === 'biz' ? .74 : .72, s.z - (s.cls === 'biz' ? .4 : .37)); meal.visible = false; C.cabin.add(meal);
-    renderer.shadowMap.needsUpdate = true;
-  }
-  function leave() { me?.free(); ahead?.free(); if (meal) C.cabin.remove(meal); me = ahead = meal = null; fronted = mealK = recNow = 0; }
-  const setView = v => { S.view = v; document.body.dataset.view = v; $('tag').hidden = true; };
-  const press = (id, on) => $(id).setAttribute('aria-pressed', on);
-
-  function sit(s) {
-    const from = S.view === 'seat' ? S.seat : null, wasOut = S.out;
-    if (from === s && !flight) return;
-    S.seat = s; S.rec = 0; S.meal = S.front = S.out = false; $('rec').value = 0; press('meal', false); press('front', false); press('out', false);
-    hover(null); lookAround.y = lookAround.p = 0; const yaw = s.window ? (s.x < 0 ? .5 : -.5) : 0; lookAround.ty = yaw; lookAround.tp = 0; orbit.a = .7; orbit.e = .5; orbit.d = 2.5;
-    document.body.classList.toggle('flip', s.x > .1); setView('seat'); occupy(s); card(s);
-    const ax = aisleX(s), stand = V(ax, 1.62, s.z + .1), fwd = look(stand, V(ax, 1.25, s.z - 4)), down = look(stand, V(s.x, .7, s.z - .15));
-    if (from && !wasOut && lift < .5) {
-      const a = aisleX(from), up = V(a, 1.6, from.z), dz = Math.abs(s.z - from.z), walk = [{ p: up, q: look(up, V(a * .6 + ax * .4, 1.3, from.z + (s.z >= from.z ? 3 : -3))) }];
-      const keys = dz < .2 && Math.abs(s.x - from.x) < 1.2 ? [{ p: V((s.x + from.x) / 2, 1.36, s.z), q: look(V(0, 0, 0), V(0, -.2, -1)) }] : [...walk, { p: stand, q: down }];
-      fly(keys, clamp(1.4 + dz * .16 + keys.length * .4, 1.5, 5), 0);
-    } else {
-      const a = V(ax, 3.4, s.z + 3.6), b = V(ax, 1.62, s.z + 1.9);
-      fly([{ p: a, q: look(a, V(ax, .9, s.z - .6)) }, { p: b, q: look(b, V(ax, 1.3, s.z - 3)) }, { p: stand, q: down }], 5.4, 0);
-    }
-  }
-  function toMap(cls, dur = 2.6) {
-    const s = S.seat; if (cls) { const [a, b] = CABINS[cls].z; map.tz = (a + b) / 2; map.th = mapFit(cls); }
-    if (S.view === 'map') return tabs(cls);
-    if (s && !cls) { map.tz = s.z; map.th = Math.min(mapFit(s.cls), tall ? 18 : 12.4); }
-    map.z = map.tz; map.h = map.th;
-    const hero = S.view === 'hero'; setView('map'); S.out = false;
-    fly(hero ? [{ p: V(-20, 25, 22), q: look(V(-20, 25, 22), V(0, 0, 18)) }] : lift > .5 ? [] : [{ p: V(cam.position.x * .6, 3.2, cam.position.z + .6), q: look(V(0, 4, 0), V(0, 0, -1.2)) }], hero ? 4.4 : dur, 1, leave);
-    if (!hero) lift = Math.max(lift, .3);
-    tabs(cls || s?.cls || 'biz');
-  }
-  function toHero() { S.seat = null; setView('hero'); S.out = false; fly([{ p: V(-18, 22, 24), q: look(V(-18, 22, 24), V(0, 0, 24)) }], 3.6, 0, leave); }
-
-  // ---- interface ----
-  $('tabs').innerHTML = Object.entries(CABINS).map(([k, c]) => `<button type="button" data-cls="${k}"><b>${c.name}</b><span>${c.count} מושבים, <bdi dir="ltr">${c.plan}</bdi></span></button>`).join('');
-  const tabs = c => { for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.cls === c); };
-  $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) toMap(b.dataset.cls); };
-  const place = s => facts(s).place;
-  function card(s) {
-    const c = CABINS[s.cls], f = facts(s);
-    $('sid').textContent = s.id; $('scls').textContent = c.name; $('splace').textContent = f.place;
-    const cm = i => Math.round(i * 2.54), rows = [['פריסה', `<bdi dir="ltr">${c.plan}</bdi>`], s.cls === 'biz' ? ['אורך המיטה', '198 ס״מ'] : ['מרווח בין שורות', f.legroom ? 'מוגדל' : `${s.cls === 'prem' ? 97 : 79} ס״מ`], ['רוחב המושב', `${cm(c.width)} ס״מ`], ['יציאה למעבר', f.toAisle ? (f.toAisle === 1 ? 'דרך שכן אחד' : 'דרך שני שכנים') : 'ישירה'], ['מרחק לשירותים', `כ־${Math.max(1, Math.round(f.lav))} מ׳`]];
-    $('spec').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
-    $('notes').innerHTML = f.notes.slice(0, 2).map(n => `<li>${n}</li>`).join('');
-    $('recL').textContent = s.cls === 'biz' ? 'פתיחה למיטה' : 'הטיית המושב';
-    $('front').hidden = !inFront(s) || s.cls === 'biz'; $('meal').textContent = 'הגשת ארוחה';
-    for (const b of $('pad').children) b.disabled = !next(s, b.dataset.go);
-    keptUi();
-  }
-  function next(s, d) {
-    const row = seats.filter(o => o.row === s.row).sort((a, b) => a.x - b.x), i = row.indexOf(s);
-    if (d === 'l' || d === 'r') return row[i + (d === 'l' ? -1 : 1)];
-    const c = seats.filter(o => (d === 'f' ? o.row < s.row : o.row > s.row)); if (!c.length) return;
-    const r = d === 'f' ? Math.max(...c.map(o => o.row)) : Math.min(...c.map(o => o.row));
-    return c.filter(o => o.row === r).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0];
-  }
-  function keptUi() {
-    $('kept').innerHTML = kept.map(id => `<button type="button" data-id="${id}" dir="ltr" aria-current="${id === S.seat?.id}">${id}</button>`).join('');
-    $('keep').textContent = kept.includes(S.seat?.id) ? 'הסרה מהשמורים' : 'שמירה להשוואה';
-  }
-  $('keep').onclick = () => { const id = S.seat.id, i = kept.indexOf(id); i < 0 ? kept.push(id) : kept.splice(i, 1); if (kept.length > 4) kept.shift(); keptUi(); };
-  $('kept').onclick = e => { const id = e.target.dataset.id; if (id) sit(byId[id]); };
-  $('pad').onclick = e => { const b = e.target.closest('button'), n = b && next(S.seat, b.dataset.go); if (n) sit(n); };
-  $('open').onclick = () => toMap('biz'); $('back').onclick = () => toMap(); $('home').onclick = () => S.view !== 'hero' && toHero();
-  $('rec').oninput = e => { S.rec = e.target.value / 100; if (S.rec > .05 && S.meal && S.seat.cls === 'biz') { S.meal = false; press('meal', false); } };
-  $('dim').oninput = e => { S.dim = e.target.value / 100; };
-  document.querySelector('.seg').onclick = e => { if (e.target.dataset.mood) { S.mood = e.target.dataset.mood; } };
-  const toggle = (id, key) => { $(id).onclick = () => { S[key] = !S[key]; press(id, S[key]); return S[key]; }; };
-  toggle('front', 'front');
-  $('meal').onclick = () => { S.meal = !S.meal; press('meal', S.meal); $('meal').textContent = S.meal ? 'פינוי הארוחה' : 'הגשת ארוחה'; if (S.meal) { if (S.seat.cls === 'biz') { S.rec = 0; $('rec').value = 0; } lookAround.tp = tall ? -.42 : -.36; lookAround.ty = 0; } else lookAround.tp = 0; };
-  $('out').onclick = () => { S.out = !S.out; press('out', S.out); fly([], 1.8, S.out ? 1 : 0); };
-  $('find').onsubmit = e => {
-    e.preventDefault(); const s = byId[$('code').value.trim().toUpperCase()], m = $('msg');
-    m.className = s ? '' : 'bad'; m.textContent = s ? 'בחרו מושב במטוס. גרירה מזיזה לאורך התא, וגלילה מקרבת.' : 'אין מושב כזה במטוס. השורות הן 1–8, 10–14, 21–30 ו־35–50, למשל 24K.';
-    if (s) { $('code').blur(); sit(s); }
-  };
-
-  // sound: filtered noise, like the inside of a cabin
-  let au;
-  $('sound').onclick = () => {
-    const on = $('sound').getAttribute('aria-pressed') !== 'true'; press('sound', on);
-    if (!au) {
-      const A = new (window.AudioContext || window.webkitAudioContext)(), b = A.createBuffer(2, A.sampleRate * 6, A.sampleRate);
-      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3; } for (let i = 0; i < 4000; i++) d[i] = lerp(d[d.length - 4000 + i], d[i], i / 4000); }
-      const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 620; g.gain.value = 0; s.connect(f).connect(g).connect(A.destination); s.start(); au = { A, g };
-    }
-    au.A.resume(); au.g.gain.setTargetAtTime(on ? .3 : 0, au.A.currentTime, .4);
-  };
-
-  // ---- pointer ----
-  const ray = new THREE.Raycaster(), nd = new THREE.Vector2(), warm = new THREE.Color(3.4, 1.5, .55), plainC = new THREE.Color(1, 1, 1); let hot = null;
-  function hover(s, e) {
-    if (hot !== s) { if (hot) C.tint(hot, plainC); hot = s; if (s) C.tint(s, warm); document.body.classList.toggle('over', !!s); $('tag').hidden = !s; if (s) $('tag').innerHTML = `<b dir="ltr">${s.id}</b>${CABINS[s.cls].name}, ${place(s)}`; }
-    if (s && e) $('tag').style.transform = `translate(${clamp(e.clientX - 60, 8, W - $('tag').offsetWidth - 8)}px,${Math.max(8, e.clientY - 62)}px)`;
-  }
-  const pick = e => { nd.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); ray.setFromCamera(nd, cam); C.hit.visible = true; const h = ray.intersectObject(C.hit)[0]; C.hit.visible = false; return h ? seats[h.instanceId] : null; };
-  const cv = $('gl'), ptr = new Map(); let moved = 0, pinch = 0;
-  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e); moved = 0; pinch = 0; document.body.classList.add('drag'); };
-  cv.onpointermove = e => {
-    const o = ptr.get(e.pointerId);
-    if (!o) { if (S.view === 'map' && !flight && e.pointerType === 'mouse') hover(pick(e), e); return; }
-    const dx = e.clientX - o.clientX, dy = e.clientY - o.clientY; ptr.set(e.pointerId, e); moved += Math.abs(dx) + Math.abs(dy);
-    if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom(pinch / d); pinch = d; return; }
-    if (S.view === 'map') { if (moved > 6) hover(null); map.tz = clamp(map.tz - (tall ? dy : dx) * map.h * .73 / H, 8, 50); map.z = lerp(map.z, map.tz, .6); }
-    else if (S.view === 'seat') {
-      if (S.out) { orbit.a += (S.seat.x > .1 ? 1 : -1) * dx * .006; orbit.e = clamp(orbit.e + dy * .005, .12, 1.35); }
-      else { lookAround.ty = clamp(lookAround.ty + dx * .0034, -2.5, 2.5); lookAround.tp = clamp(lookAround.tp + dy * .0034, -1.15, 1.2); }
-    }
-  };
-  cv.onpointerup = cv.onpointercancel = e => { ptr.delete(e.pointerId); if (!ptr.size) document.body.classList.remove('drag'); if (e.type === 'pointerup' && moved < 8 && S.view === 'map' && !(flight?.t < .6)) { const s = pick(e); if (s) sit(s); } };
-  cv.onpointerleave = () => S.view === 'map' && hover(null);
-  let userFov = 0;
-  const zoom = k => { if (S.view === 'map') map.th = clamp(map.th * k, 4.5, 34); else if (S.out) orbit.d = clamp(orbit.d * k, 1.3, 4); else userFov = clamp(userFov + (k - 1) * 40, -32, 10); };
-  cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0012)); }, { passive: false });
-  addEventListener('keydown', e => {
-    if (/INPUT|BUTTON/.test(e.target.tagName) && e.key !== 'Escape') return;
-    const d = { ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r' }[e.key];
-    if (S.view === 'seat') { if (d) { const n = next(S.seat, d); if (n) sit(n); e.preventDefault(); } if (e.key === 'Escape') toMap(); }
-    else if (S.view === 'map') { if (d) { map.tz = clamp(map.tz + (d === 'f' || d === 'l' ? -2 : 2), 8, 50); e.preventDefault(); } if (e.key === 'Escape') toHero(); }
-  });
-
-  // ---- frame ----
-  let last = performance.now(), slow = 0, seen = 0, sec = 0, shadowKey = '';
-  const ease = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt));
-  function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000), real = now - last; last = now; T += dt;
-    update(dt); composer ? composer.render() : renderer.render(scene, cam);
-    // drop resolution if the machine can't keep up
-    if (++seen > 20 && !document.hidden && real < 400) { slow = slow * .95 + real * .05; if (seen > 90 && slow > 30 && ratio > .8) { ratio = Math.max(.8, ratio * .8); renderer.setPixelRatio(ratio); resize(); if (gtao && ratio < 1) gtao.enabled = false; seen = 0; slow = 16; } }
-    requestAnimationFrame(frame);
-  }
-  function update(dt) {
-    applyMood(1 - Math.exp(-dt * 2.4)); sky.u.uT.value = T * (calm ? .2 : 1);
-    map.z = ease(map.z, map.tz, 7, dt); map.h = ease(map.h, map.th, 7, dt);
-    if (S.view === 'map' && !flight) tabs(map.z < 19.4 ? 'biz' : map.z < 25.9 ? 'prem' : 'eco');
-    lookAround.y = ease(lookAround.y, lookAround.ty, 8, dt); lookAround.p = ease(lookAround.p, lookAround.tp, 8, dt);
-    if (S.view !== 'seat') userFov = 0;
-    const slider = S.rec; recNow = ease(recNow, slider, 3.2, dt); S.rec = recNow; const end = target(T); S.rec = slider;
-    end.f += S.view === 'seat' && !S.out ? userFov : 0;
-    if (flight) stepFlight(dt, end); else { cam.position.copy(end.p); cam.quaternion.copy(end.q); fov = end.f; }
-    if (!calm && S.view === 'seat' && !flight) { cam.position.y += Math.sin(T * 1.7) * .0016 + Math.sin(T * 4.3) * .0006; cam.position.x += Math.sin(T * 1.1) * .0012; }
-    if (Math.abs(cam.fov - fov) > .001) { cam.fov = fov; cam.updateProjectionMatrix(); }
-
-    if (me) { me.pose(recNow); fronted = ease(fronted, S.front ? 1 : 0, 3.5, dt); ahead?.pose(fronted); mealK = ease(mealK, S.meal ? 1 : 0, 4, dt); meal.visible = mealK > .02; const k = me.s.cls === 'biz' ? .74 : .72; meal.position.y = k - (1 - mealK) * .22; meal.position.z = me.s.z - (me.s.cls === 'biz' ? .4 : .37) - (1 - mealK) * .3; meal.scale.setScalar(lerp(.6, 1, mealK)); }
-
-    // roof
-    const inside = lift < .02 && cam.position.y < 2.4 && Math.abs(cam.position.x) < 2.7;
-    air.roof.position.y = lift * 26; air.roof.visible = !inside && lift < .97 && (S.view === 'hero' || S.view === 'map' && flight && flight.l0 < .1 && !S.seat);
-    C.ceiling.position.y = lift * 9; C.ceiling.visible = lift < .97 && !(S.view === 'map' && lift > .4);
-    air.lower.visible = !(S.view === 'seat' && cam.position.y < 2.2 && Math.abs(cam.position.x) < 2.7);
-    air.beacon.visible = T % 1.4 < .12; for (const f of air.fans) f.rotation.z += dt * 24;
-
-    // skip cabins that cannot be seen from here
-    const span = map.h * .73 * (tall ? .5 : W / H * .5) + 3;
-    for (const k in CABINS) { const [a, b] = CABINS[k].z; C.showClass(k, flight || S.view === 'seat' ? !(low && !flight && S.seat?.cls === 'biz' && k === 'eco') : S.view === 'map' ? b > map.z - span && a < map.z + span : false); }
-
-    // light
-    const m = blend, near = S.view === 'seat', ind = ss(1, 0, lift) * (near ? 1 : 0);
-    const c = near ? V(S.seat.x, .8, S.seat.z - .5) : S.view === 'map' ? V(0, 0, map.z) : V(0, 0, 32);
-    sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sky.u.uSun.value, 70); sun.color.copy(m.sunC); sun.intensity = m.sunI * (1 - ind * S.dim * .94);
-    shadowBox(near ? 5 : S.view === 'map' ? Math.max(12, map.h * 1.2) : 40);
-    hemi.color.copy(m.sky); hemi.groundColor.copy(m.gnd); hemi.intensity = lerp(Math.max(m.hemi, near ? .6 : S.view === 'map' ? 1.9 : .55), m.hemi * (1 - S.dim * .35), ind); fill.color.copy(m.led); fill.intensity = lerp(.25, .55 * Math.min(1, m.ledI), ind) * (m.stars > .5 ? .6 : 1);
-    mats.led.color.copy(m.led).multiplyScalar(m.ledI); C.paneMat.opacity = .05 + S.dim * .93; renderer.toneMappingExposure = m.exp;
-    mats.screen.color.setScalar(lerp(.95, .6, m.stars)); mats.lamp.color.set('#ffd9a0').multiplyScalar(lerp(.7, 1.6, m.stars));
-    if (S.seat) { read.position.set(S.seat.x, 1.7, S.seat.z - .12); read.target.position.set(S.seat.x, .5, S.seat.z - .35); } read.intensity = near ? m.stars * 1.5 * ind : 0;
-    const key = [c.z.toFixed(2), c.x, S.view, lift.toFixed(2), recNow.toFixed(3), fronted.toFixed(3), mealK.toFixed(3), sun.position.y.toFixed(1), C.ceiling.visible, air.roof.visible].join(); if (key !== shadowKey) { renderer.shadowMap.needsUpdate = true; shadowKey = key; }
-    if ((sec += dt) > 1) { sec = 0; drawIfe(T); }
-  }
-  // Debug hook used for screenshots: ?shot
-  if (query.has('shot')) window.__v = { S, sit: id => sit(byId[id]), toMap, skip(n = 4) { if (flight) flight.t = Math.max(flight.t, 1); for (let i = 0; i < n * 20; i++) { T += .05; update(.05); } }, at(t) { if (flight) flight.t = t; update(.0001); }, draw() { composer ? composer.render() : renderer.render(scene, cam); }, xy(id) { const v = V(byId[id].x, .6, byId[id].z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, info: renderer.info, lookAround, toHero };
-  else requestAnimationFrame(frame);
-  update(.001); composer ? composer.render() : renderer.render(scene, cam);
-  setView('hero');
+// ---- cabin map: one orthographic render, 1 px = 1 / mapInfo.ppm metres ----
+const map = { z: 14, s: 60, tz: 14, ts: 60 }, img = $('cabin'); let info, tall, W, H, dive = null;
+const fit = c => { const [a, b] = CABINS[c].z, room = tall ? H - 250 : H - 190; return tall ? clamp(room / (b - a + 1), W / 6.6, W / 5.4) : clamp((W - 60) / (b - a + 1), room / 9, room / 6.2); };
+const centre = () => (tall ? [W / 2, 66 + (H - 250) / 2] : [W / 2, 66 + (H - 190) / 2]);
+function paintMap() {
+  const [cx, cy] = centre(), k = map.s / info.ppm; // image x runs along the cabin, image y from K (top) to A (bottom)
+  const ox = (map.z - info.z0) * info.ppm, oy = info.h / 2;
+  img.style.transform = tall ? `translate(${cx}px,${cy}px) rotate(90deg) scale(${k}) translate(${-ox}px,${-oy}px)` : `translate(${cx}px,${cy}px) scale(${k}) translate(${-ox}px,${-oy}px)`;
 }
+const toScreen = (x, z) => { const [cx, cy] = centre(); return tall ? [cx + x * map.s, cy + (z - map.z) * map.s] : [cx + (z - map.z) * map.s, cy - x * map.s]; };
+function seatAt(px, py) {
+  const [cx, cy] = centre(), x = tall ? (px - cx) / map.s : -(py - cy) / map.s, z = map.z + (tall ? py - cy : px - cx) / map.s;
+  return seats.find(s => { const w = s.cls === 'eco' ? .25 : s.cls === 'prem' ? .29 : .33; return Math.abs(x - s.x) < w && z > s.z - (s.cls === 'biz' ? .5 : .4) && z < s.z + (s.cls === 'biz' ? .55 : .39); });
+}
+let hot = null;
+function hover(s) {
+  if (s !== hot) { hot = s; $('ring').hidden = $('tag').hidden = !s; document.body.classList.toggle('over', !!s); if (s) $('tag').innerHTML = `<b dir="ltr">${s.id}</b>${CABINS[s.cls].name}, ${facts(s).place}`; }
+  if (!s) return;
+  const w = (s.cls === 'eco' ? .5 : s.cls === 'prem' ? .56 : .64) * map.s, l = (s.cls === 'biz' ? 1.02 : .74) * map.s, [x, y] = toScreen(s.x, s.z + .02), [rw, rh] = tall ? [w, l] : [l, w];
+  Object.assign($('ring').style, { width: rw + 'px', height: rh + 'px', transform: `translate(${x - rw / 2}px,${y - rh / 2}px)` });
+  $('tag').style.transform = `translate(${clamp(x - $('tag').offsetWidth / 2, 8, W - $('tag').offsetWidth - 8)}px,${Math.max(70, y - rh / 2 - 50)}px)`;
+}
+const tabs = c => { for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.cls === c); };
+function toMap(cls) {
+  const s = S.seat, c = cls || s?.cls || 'biz', [a, b] = CABINS[c].z; map.tz = s && !cls ? s.z : (a + b) / 2; map.ts = fit(c);
+  if (S.view !== 'map') { map.z = map.tz; map.s = S.view === 'seat' ? map.ts * 3 : map.ts * .55; setView('map'); }
+  tabs(c);
+}
+
+// ---- sitting down ----
+let token = 0;
+async function sit(s, bed = false) {
+  const v = viewFor(s, have, bed); if (!v) return;
+  const from = S.view, me = ++token, same = from === 'seat';
+  hover(null); S.seat = s; S.bed = bed; card(s, v);
+  if (!same) { dive = { t: 0, s0: map.s, z0: map.z, z: s.z, x: s.x }; setView('dive'); }
+  document.body.classList.add('busy');
+  const wz = wings.length && s.wall ? wingFor(s, wings) : null, slow = setTimeout(() => $('wait').hidden = false, 900);
+  try {
+    const [layers, wing] = await Promise.all([pano.view(v.id), wz ? (wingT[wz] ||= pano.image(`pano/wing_${wz}.webp`)) : null, same || calm ? 0 : new Promise(r => setTimeout(r, 1150))]);
+    if (me !== token) return;
+    const f = v.flip ? 1 : 0;
+    if (same && seen.a) { if (seen.fade > .5) { seen.a = seen.b; seen.flipA = seen.flipB; } seen.b = layers; seen.flipB = f; seen.fade = calm ? 1 : .001; }
+    else { seen.a = layers; seen.flipA = f; seen.b = null; seen.fade = 0; }
+    seen.wing = wing; seen.wingNext = wing;
+    const side = (s.cls === 'biz' ? .72 : .5) + (tall ? .2 : 0), yaw = s.window && !bed ? (s.x < 0 ? side : -side) : 0; cam.ty = yaw; cam.tp = bed ? -.05 : -.14; cam.tf = baseFov();
+    if (!same) { cam.yaw = 0; cam.pit = calm ? cam.tp : -.95; cam.fov = calm ? cam.tf : 96; }
+    dive = null; setView('seat');
+    for (const d of ['f', 'b', 'l', 'r']) { const n = next(s, d), q = n && viewFor(n, have); if (q && d !== 'b') pano.view(q.id).catch(() => {}); if (d === 'l') break; }
+  } catch (e) { if (me === token) { dive = null; $('msg').className = 'bad'; $('msg').textContent = 'התמונה של המושב לא נטענה. בדקו את החיבור ובחרו שוב.'; if (!same) setView('map'); } }
+  finally { clearTimeout(slow); if (me === token) { $('wait').hidden = true; document.body.classList.remove('busy'); } }
+}
+const baseFov = () => (tall ? 82 : 68);
+
+// ---- interface ----
+$('tabs').innerHTML = Object.entries(CABINS).map(([k, c]) => `<button type="button" data-cls="${k}"><b>${c.name}</b><span>${c.count} מושבים, <bdi dir="ltr">${c.plan}</bdi></span></button>`).join('');
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) toMap(b.dataset.cls); };
+const kept = [];
+function card(s, v) {
+  document.body.classList.toggle('flip', s.x > .1);
+  const c = CABINS[s.cls], f = facts(s); $('sid').textContent = s.id; $('scls').textContent = c.name; $('splace').textContent = f.place;
+  const cm = i => Math.round(i * 2.54), rows = [['פריסה', `<bdi dir="ltr">${c.plan}</bdi>`], s.cls === 'biz' ? ['אורך המיטה', '198 ס״מ'] : ['מרווח בין שורות', f.legroom ? 'מוגדל' : `${s.cls === 'prem' ? 97 : 79} ס״מ`], ['רוחב המושב', `${cm(c.width)} ס״מ`], ['יציאה למעבר', f.toAisle ? (f.toAisle === 1 ? 'דרך שכן אחד' : 'דרך שני שכנים') : 'ישירה'], ['מרחק לשירותים', `כ־${Math.max(1, Math.round(f.lav))} מ׳`]];
+  $('spec').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); $('notes').innerHTML = f.notes.slice(0, 2).map(n => `<li>${n}</li>`).join('');
+  $('same').hidden = v.exact; $('same').textContent = v.exact ? '' : v.id.replace('_bed', '').replace(/\d+/, '') === s.letter ? `ההדמיה נעשתה מ־${v.id.replace('_bed', '')}, מושב זהה באותו טור.` : `ההדמיה היא תמונת ראי של ${v.id.replace('_bed', '')}, המושב המקביל בצד השני.`;
+  $('bed').hidden = s.cls !== 'biz' || !viewFor(s, have, true); press('bed', S.bed); $('bed').textContent = S.bed ? 'חזרה לישיבה' : 'פתיחה למיטה';
+  for (const b of $('pad').children) b.disabled = !next(s, b.dataset.go);
+  keptUi();
+}
+function next(s, d) {
+  const row = seats.filter(o => o.row === s.row).sort((a, b) => a.x - b.x), i = row.indexOf(s); if (d === 'l' || d === 'r') return row[i + (d === 'l' ? -1 : 1)];
+  const c = seats.filter(o => (d === 'f' ? o.row < s.row : o.row > s.row)); if (!c.length) return;
+  const r = d === 'f' ? Math.max(...c.map(o => o.row)) : Math.min(...c.map(o => o.row)); return c.filter(o => o.row === r).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0];
+}
+function keptUi() { $('kept').innerHTML = kept.map(id => `<button type="button" data-id="${id}" dir="ltr" aria-current="${id === S.seat?.id}">${id}</button>`).join(''); $('keep').textContent = kept.includes(S.seat?.id) ? 'הסרה מהשמורים' : 'שמירה להשוואה'; }
+$('keep').onclick = () => { const id = S.seat.id, i = kept.indexOf(id); i < 0 ? kept.push(id) : kept.splice(i, 1); if (kept.length > 4) kept.shift(); keptUi(); };
+$('kept').onclick = e => { const id = e.target.dataset.id; if (id) sit(byId[id]); };
+$('pad').onclick = e => { const b = e.target.closest('button'), n = b && next(S.seat, b.dataset.go); if (n) sit(n); };
+$('open').onclick = () => toMap('biz'); $('back').onclick = () => toMap(); $('home').onclick = () => { if (S.view !== 'load') { token++; S.seat = null; setView('hero'); } };
+$('bed').onclick = () => sit(S.seat, !S.bed);
+$('dim').oninput = e => { S.dim = e.target.value / 100; };
+$('lamp').onclick = () => { S.lamp = !S.lamp; press('lamp', S.lamp); };
+const mood = m => { S.mood = m; for (const b of document.querySelectorAll('[data-mood]')) b.setAttribute('aria-pressed', b.dataset.mood === m); };
+document.querySelector('.seg').onclick = e => { if (e.target.dataset.mood) mood(e.target.dataset.mood); };
+$('find').onsubmit = e => { e.preventDefault(); const s = byId[$('code').value.trim().toUpperCase()], m = $('msg'); m.className = s ? '' : 'bad'; m.textContent = s ? 'בחרו מושב במטוס. גרירה מזיזה לאורך התא, וגלילה מקרבת.' : 'אין מושב כזה במטוס. השורות הן 1–8, 10–14, 21–30 ו־35–50, למשל 24K.'; if (s) { $('code').blur(); map.z = map.tz = s.z; sit(s); } };
+let au; $('sound').onclick = () => {
+  const on = $('sound').getAttribute('aria-pressed') !== 'true'; press('sound', on);
+  if (!au) { const A = new (window.AudioContext || window.webkitAudioContext)(), b = A.createBuffer(2, A.sampleRate * 6, A.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3; } for (let i = 0; i < 4000; i++) d[i] = lerp(d[d.length - 4000 + i], d[i], i / 4000); } const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 620; g.gain.value = 0; s.connect(f).connect(g).connect(A.destination); s.start(); au = { A, g }; }
+  au.A.resume(); au.g.gain.setTargetAtTime(on ? .3 : 0, au.A.currentTime, .4);
+};
+
+// ---- pointer and keys ----
+const stage = $('stage'), ptr = new Map(); let moved = 0, pinch = 0;
+const zoom = k => { if (S.view === 'map') map.ts = clamp(map.ts / k, (tall ? W : H) / 12, (tall ? W : H) / 2.6); else if (S.view === 'seat') cam.tf = clamp(cam.tf * k, 30, baseFov() + 8); };
+stage.onpointerdown = e => { stage.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e); moved = pinch = 0; document.body.classList.add('drag'); };
+stage.onpointermove = e => {
+  const o = ptr.get(e.pointerId); if (!o) { if (S.view === 'map' && e.pointerType === 'mouse') hover(seatAt(e.clientX, e.clientY)); return; }
+  const dx = e.clientX - o.clientX, dy = e.clientY - o.clientY; ptr.set(e.pointerId, e); moved += Math.abs(dx) + Math.abs(dy);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom(pinch / d); pinch = d; return; }
+  if (S.view === 'map') { if (moved > 6) hover(null); map.tz = map.z = clamp(map.z - (tall ? dy : dx) / map.s, 7, 50); }
+  else if (S.view === 'seat') { const k = cam.fov * rad / H; cam.ty += dx * k; cam.tp += dy * k; }
+};
+stage.onpointerup = stage.onpointercancel = e => { ptr.delete(e.pointerId); if (!ptr.size) document.body.classList.remove('drag'); if (e.type === 'pointerup' && moved < 8 && S.view === 'map') { const s = seatAt(e.clientX, e.clientY); if (s) sit(s); } };
+stage.onpointerleave = () => hover(null);
+stage.addEventListener('wheel', e => { e.preventDefault(); if (S.view === 'map' && Math.abs(e.deltaX) > Math.abs(e.deltaY)) map.tz = clamp(map.tz + e.deltaX / map.s, 7, 50); else zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0012)); }, { passive: false });
+addEventListener('keydown', e => {
+  if (/INPUT|BUTTON/.test(e.target.tagName) && e.key !== 'Escape') return; const d = { ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r' }[e.key];
+  if (S.view === 'seat') { if (d) { const n = next(S.seat, d); if (n) sit(n); e.preventDefault(); } if (e.key === 'Escape') toMap(); }
+  else if (S.view === 'map' && d) { map.tz = clamp(map.tz + (d === 'f' || d === 'l' ? -2 : 2), 7, 50); e.preventDefault(); }
+});
+
+// ---- frame ----
+const cv = $('gl'); let dpr = Math.min(devicePixelRatio, 2), last = performance.now(), T = 0, slowF = 16;
+function resize() { W = innerWidth; H = innerHeight; tall = H > W; cv.width = W * dpr; cv.height = H * dpr; if (info) { map.ts = map.s = fit(S.seat?.cls || 'biz'); paintMap(); } cam.tf = baseFov(); }
+function frame(now) {
+  const real = now - last, dt = Math.min(.05, real / 1000); last = now; T += dt;
+  if (S.view === 'map') { const c = map.z < 19.4 ? 'biz' : map.z < 25.9 ? 'prem' : 'eco'; if (Math.abs(map.z - map.tz) < .5) tabs(c); map.z = ease(map.z, map.tz, 6, dt); map.s = ease(map.s, map.ts, 6, dt); paintMap(); if (hot) hover(hot); }
+  if (S.view === 'dive' && dive) { // push in on the chosen seat until the panorama takes over
+    dive.t += dt; const k = ss(0, 1.25, dive.t), f = Math.pow(9, k * k), [cx, cy] = centre(); map.s = dive.s0 * f; map.z = lerp(dive.z0, dive.z, ss(0, .7, dive.t)); paintMap();
+    const off = -dive.x * map.s * ss(0, .8, dive.t); img.style.transform = (tall ? `translateX(${off}px) ` : `translateY(${-off}px) `) + img.style.transform; img.style.filter = `blur(${k * k * 7}px)`;
+  } else if (img.style.filter) img.style.filter = '';
+  if (S.view === 'seat' && seen.a) {
+    if (seen.b && seen.fade < 1) { seen.fade = Math.min(1, seen.fade + dt / .75); if (seen.fade >= 1) { seen.a = seen.b; seen.flipA = seen.flipB; seen.b = null; seen.fade = 0; } }
+    cam.fov = ease(cam.fov, cam.tf, 2.6, dt); const h = cam.fov / 2 * rad, w = Math.atan(Math.tan(h) * W / H);
+    cam.ty = clamp(cam.ty, -(128 * rad - w), 128 * rad - w); cam.tp = clamp(cam.tp, -(73 * rad - h), 58 * rad - h);
+    const r = cam.fov - cam.tf > 6 ? 2.4 : 9; cam.yaw = ease(cam.yaw, cam.ty, r, dt); cam.pit = ease(cam.pit, cam.tp, r, dt);
+    const m = MOODS[S.mood], q = dt * 2.2; for (const k of ['cw', 'cl', 'cs', 'ce']) for (let i = 0; i < 3; i++) mix[k][i] = ease(mix[k][i], m[k][i] * (k === 'cs' && !S.lamp ? .12 : 1), 2.4, dt);
+    for (const k of ['expo', 'night']) mix[k] = ease(mix[k], m[k], 2.4, dt); mix.mixE = ease(mix.mixE, skyT.sunset ? m.mixE : 0, 2.4, dt); mix.dimW = ease(mix.dimW, S.dim, 5, dt);
+    const sway = calm ? 0 : 1;
+    pano.draw({ ...mix, a: seen.a, b: seen.b, fade: ss(0, 1, seen.fade), flip0: seen.flipA, flip1: seen.flipB, ext: skyT.day, ext2: skyT.sunset, wing: seen.wing, T: calm ? 0 : T, yaw: cam.yaw + sway * Math.sin(T * .7) * .0012, pit: cam.pit + sway * (Math.sin(T * 1.7) * .0011 + Math.sin(T * 4.1) * .0004), fov: cam.fov });
+    slowF = slowF * .96 + real * .04; if (slowF > 34 && dpr > .75 && real < 400) { dpr *= .8; slowF = 16; cv.width = W * dpr; cv.height = H * dpr; }
+  }
+  requestAnimationFrame(frame);
+}
+(async () => {
+  try {
+    pano = new Pano(cv); if (pano.max < 4096) throw new Error('small');
+    const meta = await (await fetch('pano/meta.json')).json(); have = await loadIndex(); info = meta.map; wings = meta.wings;
+    const loads = [img.decode(), $('heroimg').decode(), pano.image('pano/sky_day.jpg').then(t => skyT.day = t)]; let n = 0; loads.forEach(p => p.then(() => { $('bar').style.width = ++n / loads.length * 100 + '%'; })); await Promise.all(loads);
+    if (meta.sunset) pano.image('pano/sky_sunset.jpg').then(t => skyT.sunset = t);
+    info.h = img.naturalHeight; resize(); addEventListener('resize', resize); mood('day'); setView('hero'); requestAnimationFrame(frame);
+    pano.view('4A').catch(() => {});
+  } catch (e) { console.error(e); $('loadT').textContent = 'ההדמיה לא נטענה. רעננו את הדף, או נסו דפדפן אחר.'; }
+})();
