@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>סיבוב בטירה</title>
+<meta name="claude:search" content="משחק תלת־ממד בדפדפן: מסתובבים ברגל או ברכב בטירת הכרמל, בעיר שנבנתה מנתוני מפה אמיתיים ומצילום לוויין מדצמבר 2026. מצלמים עשרה מקומות אמיתיים לאלבום, בצהריים, בשעת הזהב, בשקיעה ובלילה.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="המשחק"></canvas>
+
+<div id="hud" hidden>
+  <div id="sign"><b id="street"></b><span id="hood"></span></div>
+  <div id="target"><i id="arrow" aria-hidden="true"></i><span id="tname"></span><em id="tdist"></em></div>
+  <canvas id="map" width="360" height="360" aria-label="מפה"></canvas>
+  <div id="speed" hidden><b></b><span>קמ״ש</span></div>
+  <p id="hint"></p>
+  <div id="toast" role="status"></div>
+  <nav id="top"><button data-a="album">אלבום <span id="count"></span></button><button data-a="time" id="tbtn"></button><button data-a="mute" id="mbtn">קול פועל</button></nav>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div id="btns"><button data-a="photo">צילום</button><button data-a="car" id="carb">רכב</button><button data-a="jump">קפיצה</button><button data-a="view">מבט</button></div>
+  </div>
+</div>
+
+<section id="album" hidden aria-label="אלבום">
+  <header><h2>האלבום של טירה</h2><button data-a="album">חזרה לרחוב</button></header>
+  <p>מגיעים למקום, מפנים אליו את המבט ומצלמים.</p>
+  <ol id="grid"></ol>
+</section>
+
+<section id="start">
+  <div id="plate"><h1>סיבוב בטירה</h1><p>טירת הכרמל, דצמבר 2026</p></div>
+  <p id="lead">העיר האמיתית, מהים ועד הכרמל: הרחובות, המבנים והעצים במקומם. לכו ברגל או קחו רכב, וצלמו עשרה מקומות לאלבום.</p>
+  <div id="opts" hidden>
+    <fieldset id="times"><legend>מתי יוצאים?</legend></fieldset>
+    <fieldset id="quals"><legend>איכות תמונה</legend></fieldset>
+    <button id="go">יוצאים לסיבוב</button>
+    <p id="keys"><kbd>WASD</kbd> הליכה <kbd>Shift</kbd> ריצה <kbd>עכבר</kbd> מבט <kbd>C</kbd> צילום <kbd>E</kbd> רכב <kbd>Tab</kbd> אלבום <kbd>T</kbd> שעה <kbd>V</kbd> גוף ראשון</p>
+  </div>
+  <div id="load"><div id="curb" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div><p id="ltxt">טוען את העיר</p></div>
+  <details id="cred"><summary>מקורות</summary><p>מפה: Overture Maps ו־© OpenStreetMap contributors ‏(ODbL). קרקע: Copernicus Sentinel-2, ‏25 בדצמבר 2026, ומודל הגובה Copernicus DEM. חומרים ושמיים: Poly Haven ‏(CC0). דמויות: MakeHuman ‏(CC0). מנוע: three.js ‏(MIT). גופנים: Secular One, Assistant ‏(OFL). חזיתות המבנים, הגבהים והשלטים המסחריים משוערים או מומצאים.</p></details>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

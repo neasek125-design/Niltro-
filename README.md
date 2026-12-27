@@ -68,3 +68,7 @@ python3 -m http.server 8000
 ## קרדיטים
 
 טקסטורות הצילום (דשא, חול, סלע, שלג, אספלט, מרצפות, לבנים, בטון וקליפת עץ) הן מ-[Poly Haven](https://polyhaven.com), ברישיון CC0. הן נמצאות בתיקייה `assets/textures/`.
+
+## משחק נוסף: סיבוב בטירה
+
+בתיקייה [`tirat-carmel/`](tirat-carmel/) יש משחק נפרד שמתרחש בטירת הכרמל האמיתית. ההרצה זהה, ופותחים את `http://localhost:8000/tirat-carmel/`. פרטים ומקורות: [`tirat-carmel/README.md`](tirat-carmel/README.md).
