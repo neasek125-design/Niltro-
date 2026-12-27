@@ -31,6 +31,10 @@ def seat(M,rec=0,dress=0):
     surf('lining',sh(-.018,.62,-.03),90,16,M['lin2'],c,None,.012,.004)
     # metal edge that follows the shell
     q=np.linspace(0,1,120); x,z=path(q); tube('edge',list(zip(x,top(z)+.004,z)),.0038,M['bronze'],c)
+    P2=[(xx*1.045,.615,(zv-.1)*1.03+.1) for xx,zv in zip(x,z)]; tube('strip',P2,.0045,M['silver'],c); tube('roll',list(zip(x,top(z)-.004,z)),.0135,M['nav'],c)
+    P3=[(xx*1.042,.60,(zv-.1)*1.028+.1) for xx,zv in zip(x,z)]; tube('gapl',P3,.004,M['blk'],c)
+    for s in(-1,1):
+        box('lat',.006,.075,.04,M['silver'],c,T(s*.316,1.05,.30),.004); box('lat2',.008,.045,.022,M['blk'],c,T(s*.3165,1.052,.30),.003)
     for s in(-1,1):
         pad('arm',.06,.46,.03,M['nav'],c,T(s*.262,.625,-.1,math.pi/2),p=9,n=36,seed=8,back=.6,wr=.001); box('ab',.05,.24,.46,M['taupe'],c,T(s*.262,.49,-.1),.012)
     lathe('lampb',[(0,-.03),(.013,-.03),(.013,.03),(0,.03)],M['bronze'],c,T(-.262,1.03,.16),20); lathe('lampl',[(.0135,-.022),(.0135,.012)],M['lamp'],c,T(-.262,1.03,.16),20)
@@ -48,23 +52,29 @@ def seat(M,rec=0,dress=0):
 def console(M,w,scr,name):
     c=Bin(name); z0,z1=-1.72,-.74; ln=z1-z0; zc=(z0+z1)/2
     for s in(-1,1): box('cs',.028,.64,ln,M['taupe'],c,T(s*(w/2-.014),.33,zc),.01)
-    box('cb',w-.04,.62,.02,M['blk'],c,T(0,.32,z0+.02),.002); box('ct',w,.026,ln+.004,M['wood'],c,T(0,.672,zc),.011,5); box('cte',w+.002,.005,ln+.006,M['bronze'],c,T(0,.656,zc),.002)
+    box('cb',w-.04,.62,.02,M['blk'],c,T(0,.32,z0+.02),.002); box('ct',w,.026,ln+.004,M['wood'],c,T(0,.672,zc),.011,5); box('cin',w-.05,.004,ln-.06,M['lam2'],c,T(0,.6865,zc),.002); box('cte',w+.002,.005,ln+.006,M['bronze'],c,T(0,.656,zc),.002)
     pad('ott',w-.075,.56,.05,M['bfab'],c,T(0,.40,-1.13,math.pi/2),p=7,n=44,sy=(0,),seed=14,back=.6); box('otb',w-.08,.24,.5,M['taupe'],c,T(0,.24,-1.14),.012); box('fl',w-.12,.004,.012,M['lamp'],c,T(0,.65,z1-.05),.001)
     if scr:
         zp=-1.235; sw=min(.465,w-.045); sh=sw*.6
         box('sp',w,.58,.04,M['taupe'],c,T(0,.96,zp),.016,5); box('se',w+.004,.006,.044,M['bronze'],c,T(0,1.252,zp),.002)
-        box('sg',sw+.022,sh+.026,.012,M['glass'],c,T(0,1.055,zp+.024),.005); screen('ss',sw,sh,M,c,T(0,1.057,zp+.0305))
-        box('dr',w-.05,.1,.008,M['lam2'],c,T(0,.79,zp+.022),.004); box('hk',.012,.03,.018,M['bronze'],c,T(w*.33,.80,zp+.032),.004); box('us',.055,.02,.004,M['blk'],c,T(-w*.28,.78,zp+.027),.003)
+        box('sg',w-.02,sh+.075,.012,M['glass'],c,T(0,1.055,zp+.024),.005); screen('ss',sw,sh,M,c,T(0,1.057,zp+.0305))
+        box('ledge',w-.012,.034,.03,M['silver'],c,T(0,.862,zp+.03),.006,4); box('dr',w-.05,.085,.008,M['taupe'],c,T(0,.77,zp+.022),.004); box('drg',w-.046,.004,.009,M['blk'],c,T(0,.817,zp+.022),.001); box('hk',.03,.045,.012,M['silver'],c,T(w*.33,.775,zp+.03),.004); box('hk2',.014,.026,.014,M['blk'],c,T(w*.33,.775,zp+.031),.003); box('us',.07,.028,.004,M['blk'],c,T(-w*.28,.775,zp+.027),.003); box('us2',.012,.006,.005,M['lamp'],c,T(-w*.28+.018,.775,zp+.028),.001)
     return c
 def glassware(M,x,y,z):
     g=bpy.data.materials.new('g'); g.use_nodes=True; b=g.node_tree.nodes['Principled BSDF']; b.inputs['Transmission Weight'].default_value=1; b.inputs['Roughness'].default_value=0; b.inputs['IOR'].default_value=1.45; X=T(x,y,z)
     lathe('tum',[(0,0),(.029,0),(.031,.004),(.035,.09),(.034,.0905),(.033,.089),(.0292,.008),(0,.007)],g,None,X,56)
     wa=bpy.data.materials.new('wa'); wa.use_nodes=True; b=wa.node_tree.nodes['Principled BSDF']; b.inputs['Transmission Weight'].default_value=1; b.inputs['Roughness'].default_value=0; b.inputs['IOR'].default_value=1.33; lathe('wat',[(0,.0072),(.0291,.0082),(.0317,.055),(0,.055)],wa,None,X,56)
+def lattice(M,x0,x1,y0,y1,z):
+    """quilted diamond partition, facing aft"""
+    nx,ny=int((x1-x0)/.006),int((y1-y0)/.006); X,Y=np.meshgrid(np.linspace(x0,x1,nx),np.linspace(y0,y1,ny)); u=X/.105+Y/.19; v=X/.105-Y/.19
+    d=np.minimum(np.abs(u-np.round(u)),np.abs(v-np.round(v))); Z=z+.012*(1-np.exp(-d*9)); mesh('quilt',np.stack([X,Y,Z],-1).reshape(-1,3),grid(nx,ny),M['quilt'],None,None,True)
+    box('qt',x1-x0+.03,.02,.05,M['silver'],None,T((x0+x1)/2,y1+.01,z-.01),.004)
 def build(M,s,rec=0):
-    M['bfab']=mat('bfab','#a9adb4',.95,tex='poly_wool_herringbone',scale=3.7,bump=.65,bright=2.4,sheen=.12,soft=.1,dots=(.016,.24,.62)); M['taupe']=mat('taupe2','#56544f',.5,noise=.3); M['lam2']=mat('lam2','#b9b5ae',.45,noise=.25); M['wood']=mat('wood2','#7d7063',.4,tex='american_walnut_veneer',scale=1,tint=.75,bright=2,rgh=.7,coat=.2); M['lin2']=mat('lin2','#8d9095',.95,tex='rough_linen',scale=3,bump=.4,bright=1.5); M['bronze']=mat('bronze','#a3988a',.28,1,noise=.1)
+    M['bfab']=mat('bfab','#a9adb4',.95,tex='poly_wool_herringbone',scale=3.7,bump=.65,bright=2.4,sheen=.12,soft=.1,dots=(.016,.24,.62)); M['taupe']=mat('taupe2','#5b5c60',.55,tex='scuba_suede',scale=5,bump=.4,bright=1.6,rgh=.9); M['silver']=mat('silver','#c9cacb',.3,1,noise=.1); M['quilt']=mat('quilt','#e6e0d6',.6,tex='brown_leather',scale=4,bump=.3,bright=5,rgh=.9); M['lam2']=mat('lam2','#b9b5ae',.45,noise=.25); M['wood']=mat('wood2','#c4c1bb',.42,noise=.35); M['lin2']=mat('lin2','#c3c5c8',.95,tex='rough_linen',scale=3,bump=.4,bright=1.5); M['bronze']=mat('bronze','#b9b8b5',.28,1,noise=.1)
     A=seat(M,0); DR=seat(M,0,1); Z=seat(M,rec) if rec else A; cw=console(M,.54,1,'cw'); cs=console(M,.36,1,'cs'); cw0=console(M,.54,0,'cw0'); cs0=console(M,.36,0,'cs0')
     for q in L['seats']:
         if q['cls']!='biz': continue
         g=1 if q['x']>0 else -1; place(Z if q['id']==s['id'] else (A if q['id'] in PLAIN or q['row']*7%3+ord(q['letter'])%2==0 else DR),q['x'],0,q['z']); place(cw if q['wall'] else cs,g*((2.345 if q['even'] else 1.72) if q['wall'] else (.815 if q['even'] else .19)),0,q['z'])
     for g in(-1,1): place(cw0,g*1.72,0,10.2+8*1.08); place(cs0,g*.19,0,10.2+8*1.08)
+    lattice(M,-.86,.86,.05,1.75,8.5)
     if s['cls']=='biz': glassware(M,(2.345-.43 if s['even'] else 1.72+.52)*(1 if s['x']>0 else -1) if s['wall'] else s['x'],.686,s['z']-.93 if s['wall'] else s['z']-.95)
