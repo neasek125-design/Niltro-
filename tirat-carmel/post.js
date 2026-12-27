@@ -26,7 +26,7 @@ export class Post {
       vec3 aces( vec3 c ){ c = mat3( 0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777 ) * c; c = ( c * ( c + 0.0245786 ) - 0.000090537 ) / ( c * ( 0.983729 * c + 0.4329510 ) + 0.238081 ); return clamp( mat3( 1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602 ) * c, 0.0, 1.0 ); }
       vec3 T( vec2 u ){ return aces( texture2D( t, u ).rgb * e * 1.35 ); }
       void main(){ vec3 c = T( vUv ), b = ( T( vUv + vec2( px.x, 0.0 ) ) + T( vUv - vec2( px.x, 0.0 ) ) + T( vUv + vec2( 0.0, px.y ) ) + T( vUv - vec2( 0.0, px.y ) ) ) * 0.25; c = max( c + clamp( c - b, -0.12, 0.12 ) * sh, 0.0 );
-        float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.06 ); c = mix( c, c * vec3( 1.02, 1.0, 0.965 ), smoothstep( 0.2, 0.9, l ) ); vec2 q = vUv - 0.5; c *= 1.0 - dot( q, q ) * 0.34;
+        float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.06 ); c *= mix( vec3( 1.045, 1.0, 0.93 ), vec3( 1.05, 1.0, 0.925 ), smoothstep( 0.05, 0.9, l ) ); vec2 q = vUv - 0.5; c *= 1.0 - dot( q, q ) * 0.34;
         c = mix( 12.92 * c, 1.055 * pow( max( c, vec3( 1e-5 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); c += ( fract( sin( dot( gl_FragCoord.xy + tm, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) * 0.014; gl_FragColor = vec4( mix( c, vec3( 1.0 ), flash ), 1.0 ); }` });
     this.fs = new FullScreenQuad(); this.exposure = 1; this.flash = 0;
   }

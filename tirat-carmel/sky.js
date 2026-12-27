@@ -6,7 +6,7 @@ import { U, tex, loadBytes } from './core.js';
 const D = Math.PI / 180;
 // el/u: the sun inside the sky photograph. az: where it is put above the city (200 = SSW, 243 = over the sea)
 export const TIMES = {
-  day: { sky: 'day', name: 'צהריים', el: 48, u: .5952, az: 205, sun: [1, .955, .87], sunI: 5.2, env: 1.12, bg: 1.7, fog: [.60, .70, .82], dens: .00023, night: 0, exp: .62, glow: [1, .95, .85], glowK: .5, gnd: [.20, .18, .14] },
+  day: { sky: 'day', name: 'צהריים', el: 48, u: .5952, az: 205, sun: [1, .955, .87], sunI: 5.2, env: 1.3, bg: 2.15, fog: [.80, .88, .96], dens: .00030, night: 0, exp: .69, glow: [1, .95, .85], glowK: .5, gnd: [.20, .18, .14] },
   dusk: { sky: 'dusk', name: 'שעת זהב', el: 11, u: .6001, az: 238, sun: [1, .66, .36], sunI: 5.4, env: .62, bg: 1.15, fog: [.74, .62, .50], dens: .00033, night: 0, exp: .74, glow: [1, .7, .35], glowK: 1.1, gnd: [.16, .12, .08] },
   sunset: { sky: 'sunset', name: 'שקיעה', el: 4.5, u: .605, az: 243, sun: [1, .48, .22], sunI: 2.2, env: .36, bg: .6, fog: [.36, .29, .30], dens: .00036, night: .75, exp: 1.05, glow: [1, .5, .2], glowK: .8, gnd: [.06, .05, .05] },
   night: { sky: 'night', name: 'לילה', el: 58, u: .7827, az: 160, sun: [.55, .68, 1], sunI: .45, env: .12, bg: .05, fog: [.018, .022, .034], dens: .00036, night: 1, exp: 1.75, glow: [.6, .7, 1], glowK: 0, gnd: [.012, .012, .014] },
