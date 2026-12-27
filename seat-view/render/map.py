@@ -9,7 +9,7 @@ for o in S.collection.objects:
     if o.name.split('.')[0] in hide or (o.instance_collection and o.instance_collection.name=='psu'): o.hide_render=True
 bpy.ops.import_scene.gltf(filepath=D+'/plane.glb')
 for m_ in bpy.data.materials:
-    if m_.name.startswith('Material_') and m_.use_nodes:
+    if m_.name.startswith('Material_') and m_.use_nodes and 'Principled BSDF' in m_.node_tree.nodes:
         c_=m_.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value
         if c_[0]>.3 and c_[2]<.6*c_[0]: c_[0]=c_[1]=c_[2]=.62
 for m_ in bpy.data.materials:   # neutral white aircraft: no invented livery
