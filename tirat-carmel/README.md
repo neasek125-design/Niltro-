@@ -46,4 +46,6 @@ python3 -m http.server 8000   # ואז http://localhost:8000
 
 ### חנויות
 
+`tools/patch_streets.py` מתקן ידנית את יוספטל וירושלים (בתי קרקע מול בלוקים) ומריצים אותו אחרי `build_city.py`.
+
 `tools/build_shops.py` בונה את `data/shops.json` מתוך Overture. `tools/goods.html` מצלם את הסחורה (`assets/goods.webp`) ממודלים סרוקים של Poly Haven ‏(CC0) ומאריזות שמודלו כאן.
